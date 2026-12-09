@@ -1,0 +1,13 @@
+#!/bin/bash
+# commit-msg (this clone only, via core.hooksPath): refuses a message that names a GitHub issue or PR as #<number>.
+# Once pushed, GitHub adds a permanent "mentioned this" entry to that PR, which no force-push removes.
+# Lines git strips (starting with "#") are ignored. Skip once with: git commit --no-verify
+msg=$1
+hits=$(grep -v '^#' "$msg" | grep -noE '(^|[^&A-Za-z0-9_/])#[0-9]+\b' | sed 's/:[^#]*#/: #/')
+if [ -n "$hits" ]; then
+  echo "commit-msg: the message names a PR or issue number, which GitHub would link permanently once pushed:"
+  sed 's/^/    line /' <<<"$hits"
+  echo "commit-msg: commit refused (write \"PR 4554\" or the title instead, or skip once with git commit --no-verify)"
+  exit 1
+fi
+exit 0
