@@ -10,6 +10,7 @@
 #include <globalvertex/SvtxVertex.h>
 #include <globalvertex/SvtxVertexMap.h>
 #include <phool/getClass.h>
+#include <phool/phool.h>  // for PHWHERE
 #include <qautils/QAHistManagerDef.h>
 #include <trackbase/TrkrDefs.h>
 #include <trackbase_historic/SvtxTrack.h>
@@ -658,7 +659,7 @@ void KFParticle_nTuple::fillBranch(PHCompositeNode *topNode,
     {
       if (m_config.verbosity > 10)
       {
-        std::cout << "KFParticle - No centrality information found in CentralityInfo. Setting centrality_MBD to -999." << std::endl;
+        std::cout << PHWHERE << "[INFO] - no MBD centrality, centrality_MBD set to -999" << std::endl;
         m_CentInfo->identify();
       }
       m_centrality_mbd = -999.;
@@ -683,23 +684,10 @@ void KFParticle_nTuple::fillBranch(PHCompositeNode *topNode,
     m_tree->Fill();
   }
 
-  // Each helper empties the per-candidate vectors it filled (caloInfo overwrites its own in fill)
-  if (m_config.truthMatching)
-  {
-    m_truth.clear(m_config.numTracks);
-  }
-  if (m_config.detectorInfo)
-  {
-    m_detector.clear(m_config.numTracks);
-  }
+  // allPVInfo vectors are filled with push_back; the calo, truth, tracker and trigger fills overwrite their own
   if (m_config.allPVInfo)
   {
     clearAllPVInfo();
-  }
-
-  if (m_trigger.isAvailable())
-  {
-    m_trigger.clear();
   }
 }
 

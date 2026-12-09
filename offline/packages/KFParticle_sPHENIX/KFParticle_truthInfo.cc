@@ -24,6 +24,7 @@
 #include <phhepmc/PHHepMCGenEventMap.h>  // for PHHepMCGenEventMap
 
 #include <phool/getClass.h>  // for getClass
+#include <phool/phool.h>  // for PHWHERE
 
 #include <KFParticle.h>  // for KFParticle
 
@@ -176,7 +177,7 @@ void KFParticle_truthInfo::fill(PHG4Particle *g4particle, int daughter_id, const
     {
       if (m_globalvertexmap)  // a missing map is reported once in InitRun
       {
-        std::cout << "KFParticle truth matching: reconstructed vertex " << kfvertex.Id() << " not found, no true PV DCA" << std::endl;
+        std::cout << PHWHERE << "[WARNING] - reconstructed vertex " << kfvertex.Id() << " not found, no true PV DCA" << std::endl;
       }
       m_true_daughter_ip[daughter_id] = -99.;
       m_true_daughter_ip_xy[daughter_id] = -99.;
@@ -194,7 +195,7 @@ void KFParticle_truthInfo::fill(PHG4Particle *g4particle, int daughter_id, const
     if (svtxviter == recoVertex->end_vertexes())
     {
       std::string vtxType = m_config.useMbdVertex ? "MBD" : "silicon";
-      std::cout << "Have a global vertex with no " << vtxType << " vertex... shouldn't happen in KFParticle_truthInfo::fill..." << std::endl;
+      std::cout << PHWHERE << "[WARNING] - global vertex has no " << vtxType << " vertex" << std::endl;
     }
     else
     {
@@ -233,8 +234,7 @@ void KFParticle_truthInfo::fill(PHG4Particle *g4particle, int daughter_id, const
       PHG4Particle *g4mother = trutheval->get_parent_particle(g4particle);
       if (!g4mother)
       {
-        std::cout << "KFParticle truth matching: True mother not found!\n";
-        std::cout << "Your truth track DCA will be measured wrt a reconstructed vertex!" << std::endl;
+        std::cout << PHWHERE << "[WARNING] - true mother not found, true DCA measured from the reconstructed vertex" << std::endl;
         truePoint = nullptr;
       }
       else
@@ -249,8 +249,7 @@ void KFParticle_truthInfo::fill(PHG4Particle *g4particle, int daughter_id, const
 
     if (truePoint == nullptr)
     {
-      std::cout << "KFParticle truth matching: This event has no PHG4VtxPoint information!\n";
-      std::cout << "Your truth track DCA will be measured wrt a reconstructed vertex!" << std::endl;
+      std::cout << PHWHERE << "[WARNING] - no PHG4VtxPoint, true DCA measured from the reconstructed vertex" << std::endl;
 
       f_vertexParameters[0] = recoVertex->get_x();
       f_vertexParameters[1] = recoVertex->get_y();
@@ -316,6 +315,15 @@ void KFParticle_truthInfo::fillHepMCBranch(HepMC::GenParticle *particle, int dau
 
 void KFParticle_truthInfo::getHepMCInfo(PHG4Particle *g4particle, int daughter_id)
 {
+  // The history is built with push_back, so start it empty
+  m_true_daughter_track_history_PDG_ID[daughter_id].clear();
+  m_true_daughter_track_history_PDG_mass[daughter_id].clear();
+  m_true_daughter_track_history_px[daughter_id].clear();
+  m_true_daughter_track_history_py[daughter_id].clear();
+  m_true_daughter_track_history_pz[daughter_id].clear();
+  m_true_daughter_track_history_pE[daughter_id].clear();
+  m_true_daughter_track_history_pT[daughter_id].clear();
+
   // Make dummy particle for null pointers and missing nodes
   HepMC::GenParticle dummyParticle;
   HepMC::FourVector dummyFourVector(0, 0, 0, 0);
@@ -327,7 +335,7 @@ void KFParticle_truthInfo::getHepMCInfo(PHG4Particle *g4particle, int daughter_i
 
   if (!isParticleValid)
   {
-    std::cout << "KFParticle truth matching: this track is a ghost" << std::endl;
+    std::cout << PHWHERE << "[INFO] - no truth particle for this track (ghost)" << std::endl;
     fillHepMCBranch(&dummyParticle, daughter_id);
     return;
   }
@@ -340,8 +348,7 @@ void KFParticle_truthInfo::getHepMCInfo(PHG4Particle *g4particle, int daughter_i
 
   if (!m_genevt)
   {
-    std::cout << "KFParticle truth matching: Missing node PHHepMCGenEvent" << std::endl;
-    std::cout << "You will have no mother information" << std::endl;
+    std::cout << PHWHERE << "[WARNING] - no HepMC event, no mother information" << std::endl;
     fillHepMCBranch(&dummyParticle, daughter_id);
     return;
   }
@@ -408,20 +415,5 @@ void KFParticle_truthInfo::resize(int nTracks)
   for (std::vector<std::vector<float>> *buffer : {&m_true_daughter_track_history_PDG_mass, &m_true_daughter_track_history_px, &m_true_daughter_track_history_py, &m_true_daughter_track_history_pz, &m_true_daughter_track_history_pE, &m_true_daughter_track_history_pT})
   {
     buffer->assign(n, {});
-  }
-}
-
-void KFParticle_truthInfo::clear(int nTracks)
-{
-  for (int i = 0; i < nTracks; ++i)
-  {
-    // Truth vectors
-    m_true_daughter_track_history_PDG_ID[i].clear();
-    m_true_daughter_track_history_PDG_mass[i].clear();
-    m_true_daughter_track_history_px[i].clear();
-    m_true_daughter_track_history_py[i].clear();
-    m_true_daughter_track_history_pz[i].clear();
-    m_true_daughter_track_history_pE[i].clear();
-    m_true_daughter_track_history_pT[i].clear();
   }
 }
