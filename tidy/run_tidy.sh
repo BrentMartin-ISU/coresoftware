@@ -11,6 +11,7 @@
 #            ROOT headers built for C++17 warn about it. -Wno-nonportable-include-path: Windows' case-insensitive disk.
 #   -DHomogeneousField matches AM_CPPFLAGS of the KFParticle_sPHENIX Makefile.am
 # HEADER_FILTER=<regex> sets clang-tidy's header filter (default KFParticle_sPHENIX).
+# EXTRA_CHECKS=<comma list> adds checks to the repo's list (clang-tidy --checks appends), e.g. from strict-checks.txt.
 # Per-file logs go to logs/<file>.log; a one-line count per file is printed.
 HERE="$(cd "$(dirname "$0")" && pwd)"
 [ -f "$HERE/../config.local" ] || { echo "run_tidy: no $HERE/../config.local (copy config.example)" >&2; exit 2; }
@@ -31,11 +32,12 @@ echo "#include \"$REPO/calibrations/tpc/dEdx/bethe_bloch.h\"" >"$fwd/dedxfitter/
 
 cd "$REPO" || exit 2
 PKG=offline/packages/KFParticle_sPHENIX
-files=("$@"); [ ${#files[@]} -eq 0 ] && files=($PKG/*.cc)
+files=("$@"); [ ${#files[@]} -eq 0 ] && files=("$PKG"/*.cc)
 mkdir -p "$HERE/logs"
+extra=(); [ -n "$EXTRA_CHECKS" ] && extra=(--checks="$EXTRA_CHECKS")
 for f in "${files[@]}"; do
   log="$HERE/logs/$(basename "$f").log"
-  "$CT" "$f" --header-filter="${HEADER_FILTER:-KFParticle_sPHENIX}" -- -Wall -Werror -Wno-error=#warnings \
+  "$CT" "$f" "${extra[@]}" --header-filter="${HEADER_FILTER:-KFParticle_sPHENIX}" -- -Wall -Werror -Wno-error=#warnings \
     -Wno-nonportable-include-path -Wshadow -Wno-dangling -std=c++20 --target=x86_64-w64-mingw32 -D_USE_MATH_DEFINES \
     -DHomogeneousField -isystem "$MINGW64/lib/gcc/x86_64-w64-mingw32/$GCC_VERSION/include" \
     -I"$HERE/stubs" -I"$(dirname "$f")" -I$PKG -Ioffline/framework -Ioffline/packages -Isimulation/g4simulation \

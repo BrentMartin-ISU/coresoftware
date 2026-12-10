@@ -2,11 +2,21 @@
 # pre-commit (this clone only, via core.hooksPath): checks the STAGED content of the commit, never changes a file.
 #   refuses: a staged text file without a final newline (what the CodeRabbit EOF workflow fixes later), or with a CR
 #            (the index is LF under core.autocrlf=true; a CR there reaches GitHub)
+#   refuses: project rules on the ADDED lines of the staged diff:
+#            R1 KFParticle_sPHENIX returns only Fun4AllReturnCodes::EVENT_OK or DONOTREGISTERSUBSYSTEM
+#            R2 KFParticle_sPHENIX: no DONOTREGISTERSUBSYSTEM inside InitRun (Fun4AllServer exits on it there)
+#            R3 KFParticle_sPHENIX: no exit/abort (a failing KFP must not kill a production job)
+#            R5 everywhere: this machine's user folder, computer name, and the PRIVATE_PATTERNS of config.local
+#               (BNL access hosts and the like, kept out of the committed hook)
 #   warns:   clang-format would change a staged C++ line (only the changed lines, with the repo's .clang-format)
 # Skip once with: git commit --no-verify
+# Everything goes to stderr: VS Code shows only stderr when a commit fails.
+exec 1>&2
 HERE=$(cd "$(dirname "$0")" && pwd)
+# DEVTOOLS_CONFIG: another config file (the tests use it); default ../config.local
+CONFIG=${DEVTOOLS_CONFIG:-$HERE/../config.local}
 # shellcheck source=/dev/null
-[ -f "$HERE/../config.local" ] && source "$HERE/../config.local"
+[ -f "$CONFIG" ] && source "$CONFIG"
 CF=${LLVM_BIN:-}/clang-format.exe
 [ -x "$CF" ] || CF=${LLVM_BIN:-}/clang-format
 bad=0
@@ -39,6 +49,63 @@ while IFS= read -r -d '' f; do
     diff "$tmp/blob" "$tmp/fmt" | head -20 | sed 's/^/    /'
   fi
 done < <(git diff --cached --name-only --diff-filter=ACMR -z)
+
+# R1-R3: added lines in KFParticle_sPHENIX. --function-context puts each change inside its whole function, so the
+# last column-0 line with a "(" before an added line names the function it is in. Line comments are ignored.
+kfp_rules() {
+  git diff --cached --function-context --no-color --no-ext-diff -- offline/packages/KFParticle_sPHENIX/ | awk '
+    /^\+\+\+ / { file = substr($0, 7); next }
+    /^--- / { next }
+    /^@@ / { match($0, /\+[0-9]+/); ln = substr($0, RSTART + 1, RLENGTH - 1) - 1; fn = ""; next }
+    /^[ +]/ {
+      ln++
+      code = substr($0, 2)
+      if (code ~ /^[A-Za-z_].*\(/ && code !~ /;[ \t]*$/) fn = code
+      if (substr($0, 1, 1) != "+") next
+      sub(/\/\/.*/, "", code)
+      where = file ":" ln
+      s = code
+      while (match(s, /Fun4AllReturnCodes::[A-Z_]+/)) {
+        name = substr(s, RSTART + 20, RLENGTH - 20)
+        s = substr(s, RSTART + RLENGTH)
+        if (name != "EVENT_OK" && name != "DONOTREGISTERSUBSYSTEM")
+          print "R1 " where ": Fun4AllReturnCodes::" name " (KFParticle returns only EVENT_OK or DONOTREGISTERSUBSYSTEM)"
+        else if (name == "DONOTREGISTERSUBSYSTEM" && fn ~ /::InitRun[ \t]*\(/)
+          print "R2 " where ": DONOTREGISTERSUBSYSTEM in InitRun (Fun4AllServer exits on any non-EVENT_OK code there; disable the module instead)"
+      }
+      if (code ~ /(^|[^A-Za-z0-9_])(std::)?(exit|abort|_Exit|quick_exit)[ \t]*\(/ || code ~ /gSystem->Exit[ \t]*\(/)
+        print "R3 " where ": exit/abort in KFParticle (a failing KFP must not end the job; return DONOTREGISTERSUBSYSTEM from Init)"
+    }'
+}
+
+# R5: added lines anywhere that name this machine's user folder or computer, or match PRIVATE_PATTERNS (an ERE
+# from the config). The names are read at run time, so none of them is written into this file.
+private_rules() {
+  local re=() home all
+  home=$(basename "${USERPROFILE:-$HOME}")
+  [ -n "$home" ] && re+=("[Uu]sers[/\\\\]+$(ere_escape "$home")")
+  [ -n "${USERNAME:-}" ] && re+=("/home/$(ere_escape "$USERNAME")([/\"' ]|\$)")
+  [ -n "${COMPUTERNAME:-}" ] && re+=("$(ere_escape "$COMPUTERNAME")")
+  [ -n "${PRIVATE_PATTERNS:-}" ] && re+=("$PRIVATE_PATTERNS")
+  [ ${#re[@]} -eq 0 ] && return 0
+  all=$(printf '(%s)|' "${re[@]}")
+  # one grep over every added line ("file:line<TAB>text"): a grep per line took minutes on a large commit
+  git diff --cached -U0 --no-color --no-ext-diff | awk '
+    /^\+\+\+ / { file = substr($0, 7); next }
+    /^--- / { next }
+    /^@@ / { match($0, /\+[0-9]+/); ln = substr($0, RSTART + 1, RLENGTH - 1) - 1; next }
+    /^\+/ { ln++; print file ":" ln "\t" substr($0, 2) }' |
+    grep -E -- "${all%|}" | cut -f1 |
+    sed 's/^/R5 /; s/$/: a private path or host (this machine, or PRIVATE_PATTERNS in the config)/'
+}
+ere_escape() { sed 's/[][\.*^$+?(){}|/]/\\&/g' <<<"$1"; }
+
+rules=$(kfp_rules; private_rules)
+if [ -n "$rules" ]; then
+  echo "pre-commit: project rules broken by added lines:"
+  sed 's/^/    /' <<<"$rules"
+  bad=1
+fi
 
 if [ "$bad" = 1 ]; then
   echo "pre-commit: commit refused (fix the files above, or skip once with git commit --no-verify)"

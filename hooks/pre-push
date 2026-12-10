@@ -3,6 +3,7 @@
 # run_tidy.sh) on every .cc the pushed branch changes against upstream/master.
 #   refuses: a compile error, or a clang-tidy warning on a line the branch changed (in a .cc or a header it includes)
 #   reports: the number of older warnings in those files, which are not refused
+#   reports: hits of the stricter checks in ../tidy/strict-checks.txt on changed lines (report only, never refused)
 # Checks the working tree, so it runs only when the pushed commit is HEAD and the changed files are unmodified;
 # otherwise it says why and lets the push go. Skip once with: git push --no-verify
 exec 1>&2   # git passes pre-push stdout through; VS Code shows only stderr when a push fails
@@ -12,6 +13,45 @@ export CORESOFTWARE=$REPO
 UP=refs/remotes/upstream/master
 zero=0000000000000000000000000000000000000000
 status=0
+# stricter checks: names from strict-checks.txt ('#' comments and blank lines dropped), comma-joined; empty = off
+# Only exact check names count: a wildcard or '-name' line would change which checks can refuse, so it's dropped.
+STRICT=$(sed 's/#.*//' "$TIDY/strict-checks.txt" 2>/dev/null | tr -d ' \r\t' | grep -E '^[a-z][a-z0-9.-]*$' | paste -sd, -)
+CI_SET="$TIDY/logs/.prepush_ci"
+# The stricter hits of this push are also written here: VS Code shows the hook's output only when a push fails.
+REPORT="$TIDY/logs/strict-last-push.log"
+mkdir -p "$TIDY/logs"; : >"$REPORT"
+# Stricter checks the repo enables under an old hicpp alias. LLVM 23 has no hicpp checks, so locally they look
+# report-only, but a CI clang-tidy that still has hicpp enforces them. Such hits get tagged. "check=alias" pairs:
+HICPP_ALIASES="cppcoreguidelines-pro-type-member-init=hicpp-member-init
+cppcoreguidelines-special-member-functions=hicpp-special-member-functions"
+ALIASED=$(while IFS='=' read -r chk alias; do
+  grep -qE "^[[:space:]]*${alias}[[:space:]]*,?[[:space:]]*\$" "$REPO/.clang-tidy" 2>/dev/null && echo "$chk=$alias"
+done <<<"$HICPP_ALIASES" | paste -sd, -)
+
+# the checks the repo's .clang-tidy enables (these may refuse a push), one per line, for the .cc in $1
+ci_checks() {
+  (
+    source "$TIDY/../config.local" || exit 1
+    ct="$LLVM_BIN/clang-tidy.exe"; [ -x "$ct" ] || ct="$LLVM_BIN/clang-tidy"
+    cd "$REPO" && "$ct" --list-checks "$1" -- 2>/dev/null | sed -n 's/^ \{1,\}\([a-z].*\)$/\1/p'
+  )
+}
+
+# split warning lines ("path:line message [check,alias]") on stdin: $1 = ci prints those to refuse on, strict the
+# report-only ones. A warning is report-only when one of its names is in $STRICT and none is enabled by the repo.
+split_warnings() {
+  awk -v want="$1" -v strict="$STRICT" '
+    NR == FNR { ci[$0] = 1; next }
+    {
+      is_strict = 0; is_ci = 0
+      if (match($0, /\[[^][]*\]$/)) {
+        n = split(substr($0, RSTART + 1, RLENGTH - 2), names, ",")
+        for (i = 1; i <= n; i++) { if (names[i] in ci) is_ci = 1; if (index("," strict ",", "," names[i] ",")) is_strict = 1 }
+      }
+      kind = (is_strict && !is_ci) ? "strict" : "ci"
+      if (kind == want) print
+    }' "$CI_SET" -
+}
 
 while read -r _ local_sha _ _; do
   [ "$local_sha" = "$zero" ] && continue   # a branch deletion
@@ -37,7 +77,9 @@ while read -r _ local_sha _ _; do
     checked=$((checked + 1))
     pkg=$(basename "$(dirname "$f")")
     echo "pre-push: clang-tidy $f ..."
-    HEADER_FILTER=$pkg bash "$TIDY/run_tidy.sh" "$f" >/dev/null 2>&1
+    if [ -n "$STRICT" ] && [ ! -s "$CI_SET" ]; then ci_checks "$f" >"$CI_SET"; fi
+    [ -s "$CI_SET" ] || STRICT=""   # without the repo's list nothing can be told apart: behave as before
+    EXTRA_CHECKS=$STRICT HEADER_FILTER=$pkg bash "$TIDY/run_tidy.sh" "$f" >/dev/null 2>&1
     log="$TIDY/logs/$(basename "$f").log"
     [ -f "$log" ] || { echo "pre-push: no clang-tidy log for $f"; status=1; continue; }
     # warnings and errors as "repo/path:line message", Windows paths made repo-relative
@@ -45,12 +87,28 @@ while read -r _ local_sha _ _; do
       awk -v r="${REPO%/}/" '{ i = index(tolower($0), tolower(r)); if (i == 1) $0 = substr($0, length(r) + 1); print }' |
       sed -E "s|^([^:]+):([0-9]+):[0-9]+: |\1:\2 |" | sort -u)
     errors=$(grep -E '^[^ ]+ error:' <<<"$found")
-    new=$(awk 'NR == FNR { ch[$0] = 1; next } { split($1, p, " "); if (ch[p[1]]) print }' \
-      "$TIDY/logs/.prepush_lines" <(grep ' warning:' <<<"$found" | grep -v '\[clang-tidy-config\]'))
-    old=$(( $(grep -c ' warning:' <<<"$found") - $(grep -c . <<<"$new") ))
+    warns=$(grep ' warning:' <<<"$found" | grep -v '\[clang-tidy-config\]')
+    if [ -n "$STRICT" ]; then
+      ci=$(split_warnings ci <<<"$warns"); strict=$(split_warnings strict <<<"$warns")
+    else
+      ci=$warns; strict=""
+    fi
+    on_changed() { awk 'NR == FNR { ch[$0] = 1; next } { split($1, p, " "); if (ch[p[1]]) print }' "$TIDY/logs/.prepush_lines" -; }
+    new=$(on_changed <<<"$ci")
+    strict_new=$(on_changed <<<"$strict")
+    old=$(( $(grep -c . <<<"$ci") - $(grep -c . <<<"$new") ))
     if [ -n "$errors" ]; then echo "pre-push: compile errors in $f:"; sed 's/^/    /' <<<"$errors" | head -10; status=1; fi
     if [ -n "$new" ]; then echo "pre-push: clang-tidy warnings on lines this branch changed:"; sed 's/^/    /' <<<"$new"; status=1; fi
     [ "$old" -gt 0 ] && echo "pre-push: $f: $old older warnings in its files (not on changed lines, not refused)"
+    if [ -n "$strict_new" ]; then
+      strict_new=$(awk -v aliased="$ALIASED" '
+        BEGIN { n = split(aliased, pairs, ","); for (i = 1; i <= n; i++) { split(pairs[i], kv, "="); al[kv[1]] = kv[2] } }
+        { tag = ""; if (match($0, /\[[^][]*\]$/)) { c = substr($0, RSTART + 1, RLENGTH - 2); if (c in al) tag = "  (the repo also enables this as " al[c] "; a CI with hicpp enforces it)" }
+          print $0 tag }' <<<"$strict_new")
+      echo "pre-push: stricter checks (report only), $(grep -c . <<<"$strict_new") on changed lines:"
+      sed 's/^/    /' <<<"$strict_new"
+      sed 's/^/    /' <<<"$strict_new" >>"$REPORT"
+    fi
   done
   if [ "$checked" = 0 ]; then
     echo "pre-push: only headers changed, no .cc to run clang-tidy on"
@@ -59,6 +117,8 @@ while read -r _ local_sha _ _; do
   fi
   rm -f "$TIDY/logs/.prepush_lines"
 done
+rm -f "$CI_SET"
+[ -s "$REPORT" ] && echo "pre-push: the stricter hits are also in $REPORT"
 
 [ "$status" = 0 ] || echo "pre-push: push refused (fix the lines above, or skip once with git push --no-verify)"
 exit "$status"

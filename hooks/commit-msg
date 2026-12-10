@@ -1,12 +1,18 @@
 #!/bin/bash
-# commit-msg (this clone only, via core.hooksPath): refuses a message that names a GitHub issue or PR as #<number>.
+# commit-msg (this clone only, via core.hooksPath): refuses a message that refers to a GitHub issue or PR:
+#   #<number>, owner/repo#<number>, GH-<number>, or a github.com/.../pull/<n> or /issues/<n> link.
 # Once pushed, GitHub adds a permanent "mentioned this" entry to that PR, which no force-push removes.
 # Lines git strips (starting with "#") are ignored. Skip once with: git commit --no-verify
+# Everything goes to stderr: VS Code shows only stderr when a commit fails.
+exec 1>&2
 msg=$1
-hits=$(grep -v '^#' "$msg" | grep -noE '(^|[^&A-Za-z0-9_/])#[0-9]+\b' | sed 's/:[^#]*#/: #/')
-if [ -n "$hits" ]; then
-  echo "commit-msg: the message names a PR or issue number, which GitHub would link permanently once pushed:"
-  sed 's/^/    line /' <<<"$hits"
+body=$(grep -v '^#' "$msg")
+hits=$(grep -noE '(^|[^&A-Za-z0-9_/])#[0-9]+\b' <<<"$body" | sed 's/:[^#]*#/: #/')
+links=$(grep -noE 'github\.com/[^[:space:]]+/(pull|issues)/[0-9]+|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+|\bGH-[0-9]+' <<<"$body")
+if [ -n "$hits$links" ]; then
+  echo "commit-msg: the message refers to a PR or issue, which GitHub would link permanently once pushed:"
+  [ -n "$hits" ] && sed 's/^/    line /' <<<"$hits"
+  [ -n "$links" ] && sed 's/^/    line /; s/$/  (a link or reference)/' <<<"$links"
   echo "commit-msg: commit refused (write \"PR 4554\" or the title instead, or skip once with git commit --no-verify)"
   exit 1
 fi

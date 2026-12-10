@@ -11,3 +11,7 @@ GCC_VERSION=16.2.0
 EXT_HEADERS=/c/path/to/external-headers
 # ROOT's include folder
 ROOT_INCLUDE=/c/root/include
+# pre-commit rule R5: an extended regex of private names that must never be committed (BNL login or tunnel hosts,
+# proxy settings, ...). This machine's user folder and computer name are always checked. Example:
+# PRIVATE_PATTERNS='gateway[.]example[.]org|my-proxy-host'
+PRIVATE_PATTERNS=
