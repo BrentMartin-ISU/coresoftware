@@ -5,6 +5,7 @@
 #   reports: the number of older warnings in those files, which are not refused
 # Checks the working tree, so it runs only when the pushed commit is HEAD and the changed files are unmodified;
 # otherwise it says why and lets the push go. Skip once with: git push --no-verify
+exec 1>&2   # git passes pre-push stdout through; VS Code shows only stderr when a push fails
 REPO=$(git rev-parse --show-toplevel) || exit 0
 TIDY="$(cd "$(dirname "$0")/../tidy" && pwd)"
 export CORESOFTWARE=$REPO
@@ -19,7 +20,7 @@ while read -r _ local_sha _ _; do
   fi
   base=$(git merge-base "$UP" "$local_sha" 2>/dev/null) || { echo "pre-push: no merge-base with $UP, clang-tidy not run"; continue; }
   mapfile -t changed < <(git diff --name-only --diff-filter=ACMR "$base" "$local_sha" -- '*.cc' '*.h' '*.C' '*.cpp' '*.hpp')
-  [ ${#changed[@]} -gt 0 ] || continue
+  [ ${#changed[@]} -gt 0 ] || { echo "pre-push: no C++ files changed against upstream/master, nothing to check"; continue; }
   if [ -n "$(git status --porcelain -- "${changed[@]}")" ]; then
     echo "pre-push: the changed files have uncommitted edits, clang-tidy not run (commit or stash them first)"; continue
   fi
@@ -29,8 +30,11 @@ while read -r _ local_sha _ _; do
     /^\+\+\+ b\// { f = substr($0, 7); next }
     /^@@/ { split($3, a, ","); s = substr(a[1], 2); n = (a[2] == "") ? 1 : a[2]; for (i = 0; i < n; i++) print f ":" (s + i) }' \
     >"$TIDY/logs/.prepush_lines"
+  checked=0
+  status_before=$status
   for f in "${changed[@]}"; do
     case $f in *.cc | *.C | *.cpp) ;; *) continue ;; esac
+    checked=$((checked + 1))
     pkg=$(basename "$(dirname "$f")")
     echo "pre-push: clang-tidy $f ..."
     HEADER_FILTER=$pkg bash "$TIDY/run_tidy.sh" "$f" >/dev/null 2>&1
@@ -48,6 +52,11 @@ while read -r _ local_sha _ _; do
     if [ -n "$new" ]; then echo "pre-push: clang-tidy warnings on lines this branch changed:"; sed 's/^/    /' <<<"$new"; status=1; fi
     [ "$old" -gt 0 ] && echo "pre-push: $f: $old older warnings in its files (not on changed lines, not refused)"
   done
+  if [ "$checked" = 0 ]; then
+    echo "pre-push: only headers changed, no .cc to run clang-tidy on"
+  elif [ "$status" = "$status_before" ]; then
+    echo "pre-push: clang-tidy clean on $checked file(s), no warnings on changed lines"
+  fi
   rm -f "$TIDY/logs/.prepush_lines"
 done
 
