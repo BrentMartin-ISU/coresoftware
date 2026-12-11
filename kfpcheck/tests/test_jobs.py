@@ -113,3 +113,20 @@ def test_symlink_in_output_refuses(side, tmp_path):
     assert decoy.read_text() == "untouched\n"
     assert "KFPCHECK_UNSAFE_OUTPUT" in log_of("t-unsafe")
     assert not (out / "job.log").exists()  # the host writes nothing into an unsafe folder
+
+
+def test_in_container_cleans_ctmp(tmp_path, monkeypatch):
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    record = tmp_path / "argv.txt"
+    (fake / "apptainer").write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > {record}\necho hello\nexit 7\n')
+    (fake / "apptainer").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{fake}:{os.environ['PATH']}")
+    monkeypatch.setattr(config, "SIF", tmp_path / "image.sif")
+    script = config.PACKAGE / "container" / "run_job.sh"
+    log = tmp_path / "log.txt"
+    rc = jobs.in_container("t-fake", 60, [("ro", script.parent)], script, ["a", 2], log=log)
+    assert rc == 7
+    assert no_ctmp()
+    assert record.read_text().splitlines()[-4:] == ["bash", str(script), "a", "2"]
+    assert "hello" in log.read_text()

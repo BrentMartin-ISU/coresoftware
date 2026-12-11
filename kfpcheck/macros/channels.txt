@@ -1,0 +1,11 @@
+# kfp_check physics summary: one line per channel (the output folder's name without "_reco")
+# channel  mass_leaf      massErr_leaf      pdg_mass_GeV  window_halfwidth_GeV
+# massErr_leaf "-" when the nTuple has none (KK is a lightweight nTuple). A channel that is not listed is
+# reported "not configured".
+Kpi        D0_mass           D0_massErr           1.86484    0.060
+KK         phi_mass          -                    1.019461   0.015
+KKpi       D_splus_mass      D_splus_massErr      1.96835    0.060
+pKpi       Lambda_cplus_mass Lambda_cplus_massErr 2.28646    0.060
+pipi       K_S0_mass         K_S0_massErr         0.497611   0.030
+ppi        Lambda0_mass      Lambda0_massErr      1.115683   0.015
+ee         gamma_mass        gamma_massErr        0          0.050

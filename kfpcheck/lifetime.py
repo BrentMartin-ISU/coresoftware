@@ -12,7 +12,7 @@ from kfpcheck.lock import Lock
 
 EXIT = {signal.SIGTERM: 143, signal.SIGINT: 130, signal.SIGHUP: 129}
 RAM_NAMES = ("run", "host", "stage")
-RAM_PREFIXES = ("src-", "macros-", "ctmp-", "build-")
+RAM_PREFIXES = ("src-", "macros-", "ctmp-", "build-", "conditions-")
 
 
 def _exit_on(signum, _frame):

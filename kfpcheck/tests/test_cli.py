@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from kfpcheck import cli, config, jobs
+from kfpcheck import check, cli, config, jobs
+from kfpcheck.errors import Fail
 from kfpcheck.tests.test_lock import ROOT, TRY_LOCK
 
 
@@ -31,7 +32,7 @@ def private_paths(tmp_path, monkeypatch):
     (["check", "--base", "g" * 7], "FAIL args: --base needs a commit sha (7-40 hex digits)"),
     (["check", "--offline", "--refresh"], "FAIL args: --offline and --refresh exclude each other"),
     (["check", "--memcheck"], "FAIL args: unknown argument (use --events N, --offline, --refresh, --no-scenarios, --base SHA)"),
-    ([], "FAIL args: unknown command (use: check)"),
+    ([], "FAIL args: unknown command (use: check, refresh-conditions)"),
 ])
 def test_args(argv, line, capsys):
     assert cli.main(argv) == 1
@@ -56,11 +57,26 @@ def test_lock_busy(capsys):
         marker.unlink()
 
 
-def test_preflight_then_not_ported(capsys):
-    assert cli.main(["check", "--events", "5"]) == 1
+def test_preflight_then_stages(capsys, monkeypatch):
+    got = {}
+
+    def stages(options, run):
+        got["run"] = run
+        print("stages ran")
+        return 3
+    monkeypatch.setattr(check, "run", stages)
+    assert cli.main(["check", "--events", "5"]) == 3
     out = capsys.readouterr().out.splitlines()
     assert out[0].startswith("preflight: ok, ") and "free, logs in " in out[0], out
-    assert out[-1] == "FAIL not ported: the stages after preflight come in plan 3b"
+    assert out[-1] == "stages ran"
     runs = sorted((config.WORK / "runs").iterdir())
-    assert out[0].endswith(str(runs[-1])) and len(runs) <= 10
+    assert out[0].endswith(str(runs[-1])) and got["run"] == runs[-1] and len(runs) <= 10
     assert not (config.SHM / "stage").exists()
+
+
+def test_stage_fail_printed(capsys, monkeypatch):
+    def stages(options, run):
+        raise Fail("compare", "broken")
+    monkeypatch.setattr(check, "run", stages)
+    assert cli.main(["check", "--events", "5"]) == 1
+    assert capsys.readouterr().out.splitlines()[-1] == "FAIL compare: broken"

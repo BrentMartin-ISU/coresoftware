@@ -10,3 +10,8 @@ PRIVATE_PATTERNS = 'gateway[.]example[.]org|my-proxy-host'
 # kfpcheck (WSL paths): the DST both sides run on, and the kappa lookup CSV for it
 KFPCHECK_DST = '/mnt/c/path/to/DST_TRKR_TRACKS.root'
 KFPCHECK_KAPPA_CSV = '/mnt/c/path/to/kappa_lookup.csv'
+# kfpcheck conditions: the CDB timestamp (a run number), the loopback port of the SOCKS tunnel to the conditions
+# database, and the text shown when the tunnel is down (how to start it)
+KFPCHECK_CDB_TIMESTAMP = 12345
+KFPCHECK_PROXY_PORT = 54321
+KFPCHECK_TUNNEL_HINT = 'start the conditions tunnel, then run the check again'

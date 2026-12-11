@@ -174,6 +174,26 @@ def container_argv(binds: list[tuple[str, Path]], ctmp: Path, script: Path, args
             "-B", f"{ctmp}:/tmp", *flags, str(config.SIF), "bash", str(script), *map(str, args)]
 
 
+def in_container(name: str, seconds: int, binds: list[tuple[str, Path]], script: Path, args: list, *, log: Path,
+                 env: dict | None = None, mem_max: str | None = None, kill_after: int = 15, on_start=None) -> int:
+    """Runs SCRIPT ARGS in the container (BINDS only) in scope kfpcheck-<pid>-NAME, its output in LOG. The
+    container's /tmp is a fresh SHM/ctmp-* folder, removed by its exact path afterwards, also when the job is
+    killed. Returns the exit code, 124 when it timed out."""
+    if not shm_ok():
+        raise ValueError(f"RAM work area {config.SHM} is not a private folder of this user")
+    ctmp = Path(tempfile.mkdtemp(prefix="ctmp-", dir=config.SHM))
+    try:
+        argv = container_argv(binds, ctmp, script, args)
+        with Path(log).open("w") as out:
+            return scoped(name, seconds, argv, mem_max=mem_max, kill_after=kill_after, stdout=out, env=env,
+                          on_start=on_start)
+    finally:
+        try:
+            remove_tree(ctmp)
+        except (OSError, ValueError):
+            pass
+
+
 # ---- one job of one side ----
 
 MEM = re.compile(r"[1-9][0-9]*[KMG]")
@@ -277,8 +297,8 @@ def _perf_finish(out: Path, host: Path) -> None:
         f.write("".join(line + "\n" for line in lines))
 
 
-def run_side(name: str, prefix: Path, nevents: int, conditions: Path, *, macros: Path, mem_max: str = "3200M",
-             timeout: int | None = None) -> int:
+def run_side(name: str, prefix: Path, nevents: int, conditions: Path, *, macros: Path | None = None,
+             mem_max: str = "3200M", timeout: int | None = None) -> int:
     """Runs the reference macro on NEVENTS events of the DST with the KFParticle build in PREFIX, in the container,
     in scope kfpcheck-<pid>-NAME (memory cap, no swap, time limit). Output in SHM/run/NAME, host files (log, load
     samples) in SHM/host/NAME. Returns 0 ok, 124 timed out, 3 unsafe output, otherwise the job's exit."""
@@ -292,11 +312,9 @@ def run_side(name: str, prefix: Path, nevents: int, conditions: Path, *, macros:
         raise ValueError("KFPCHECK_KAPPA_CSV must be in the DST's folder (the only input folder the job sees)")
     prefix, conditions = Path(prefix), Path(conditions)
     out, host, ref = shmdir(f"run/{name}"), shmdir(f"host/{name}"), shmdir(f"macros-{name}")
-    for macro in Path(macros).glob("*.C"):
+    for macro in Path(macros or config.MACROS).glob("*.C"):
         shutil.copy(macro, ref)
     seconds = timeout or job_timeout(nevents)
-    # the container's /tmp: made here and removed here by its exact path, also when the job is killed
-    ctmp = Path(tempfile.mkdtemp(prefix="ctmp-", dir=config.SHM))
     monitor = None
 
     def start_monitor(pid: int) -> None:
@@ -305,23 +323,21 @@ def run_side(name: str, prefix: Path, nevents: int, conditions: Path, *, macros:
         monitor.start()
 
     try:
-        argv = container_argv(
+        env = {**os.environ, "KFPCHECK_KAPPA_CSV": str(cfg.kappa_csv), "KFPCHECK_CONDITIONS": str(conditions)}
+        rc = in_container(
+            name, seconds,
             [("ro", cfg.dst.parent), ("ro", ref), ("ro", JOB_SCRIPT.parent), ("ro", conditions.parent),
              ("ro", prefix), ("rw", out)],
-            ctmp, JOB_SCRIPT, [config.SETUP, cfg.release, prefix, ref, nevents, cfg.dst, out])
-        env = {**os.environ, "KFPCHECK_KAPPA_CSV": str(cfg.kappa_csv), "KFPCHECK_CONDITIONS": str(conditions)}
-        with (host / "job.log").open("w") as log:
-            rc = scoped(name, seconds, argv, mem_max=mem_max, kill_after=30, stdout=log, env=env,
-                        on_start=start_monitor)
+            JOB_SCRIPT, [config.SETUP, cfg.release, prefix, ref, nevents, cfg.dst, out],
+            log=host / "job.log", env=env, mem_max=mem_max, kill_after=30, on_start=start_monitor)
     finally:
         if monitor is not None:
             monitor.stop()
             monitor.join(timeout=10)
-        for folder in (ctmp, ref):
-            try:
-                remove_tree(folder)
-            except (OSError, ValueError):
-                pass
+        try:
+            remove_tree(ref)
+        except (OSError, ValueError):
+            pass
     # the job could write its output folder: before the host reads or writes there, nothing in it may be a
     # symlink, pipe or device, and job.log is the host's (the container is gone by now)
     with (host / "job.log").open("a") as log:

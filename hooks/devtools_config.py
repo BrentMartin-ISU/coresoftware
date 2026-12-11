@@ -7,7 +7,8 @@ import os
 import tomllib
 from pathlib import Path
 
-KEYS = ("WSL_DISTRO", "SPHENIX_RELEASE", "PRIVATE_PATTERNS", "KFPCHECK_DST", "KFPCHECK_KAPPA_CSV")
+KEYS = ("WSL_DISTRO", "SPHENIX_RELEASE", "PRIVATE_PATTERNS", "KFPCHECK_DST", "KFPCHECK_KAPPA_CSV",
+        "KFPCHECK_CDB_TIMESTAMP", "KFPCHECK_PROXY_PORT", "KFPCHECK_TUNNEL_HINT")
 DEFAULT_PATH = Path(__file__).resolve().parent.parent / "config.local.toml"
 
 

@@ -1,15 +1,19 @@
 """kfpcheck check [--events N] [--offline] [--refresh] [--no-scenarios] [--base SHA]
+kfpcheck refresh-conditions
 
-One line per stage ("stage: text") or "FAIL <stage>: <reason>"; exit 0 PASS, 3 CHANGED, 1 FAIL. Plan 3a ports the
-arguments and the preflight; the stages after it come in plan 3b.
+One line per stage ("stage: text") or "FAIL <stage>: <reason>"; exit 0 PASS, 3 CHANGED, 1 FAIL. This module holds
+the arguments and the preflight; the stages after it are in check.py.
 """
 import os
 import re
 import shutil
 import time
 from dataclasses import dataclass
+from pathlib import Path
 
-from kfpcheck import config, jobs, lifetime
+from kfpcheck import check as stages
+from kfpcheck import conditions, config, jobs, lifetime
+from kfpcheck.errors import Fail
 from kfpcheck.lock import Busy, Lock
 
 DST_EVENTS = 989
@@ -17,11 +21,6 @@ MIN_FREE = 20 * 1000 ** 3
 KEEP_RUNS = 10
 COUNT = re.compile(r"[1-9][0-9]*")
 SHA = re.compile(r"[0-9a-fA-F]{7,40}")
-
-
-class Fail(Exception):
-    def __init__(self, stage: str, reason: str):
-        super().__init__(f"FAIL {stage}: {reason}")
 
 
 @dataclass
@@ -76,7 +75,7 @@ def new_run_folder():
     return run
 
 
-def preflight(lock: Lock) -> str:
+def preflight(lock: Lock) -> tuple[Path, str]:
     try:
         lock.__enter__()
     except Busy:
@@ -100,13 +99,34 @@ def preflight(lock: Lock) -> str:
         jobs.shmdir("stage")
     except ValueError:
         raise Fail("preflight", f"RAM work area {config.SHM} is not a private folder of this user") from None
-    return f"preflight: ok, {human(free)} free, logs in {run}"
+    return run, f"preflight: ok, {human(free)} free, logs in {run}"
 
 
 def check(options: Options, lock: Lock) -> int:
     try:
-        lifetime._say(preflight(lock))
-        raise Fail("not ported", "the stages after preflight come in plan 3b")
+        run, line = preflight(lock)
+        lifetime._say(line)
+        return stages.run(options, run)
+    except Fail as f:
+        lifetime._say(str(f))
+        return 1
+
+
+def refresh_conditions(lock: Lock) -> int:
+    """Refreshes the conditions table through the tunnel, under the check's lock."""
+    try:
+        try:
+            lock.__enter__()
+        except Busy:
+            raise Fail("conditions", "another check is running") from None
+        conditions.plan(offline=False, refresh=True)
+        table = conditions.table_path()
+        log = table.parent / "refresh.log"
+        table.parent.mkdir(parents=True, exist_ok=True)
+        if not conditions.dump(table, log):
+            raise Fail("conditions", f"the dump through the tunnel failed (log: {log})")
+        lifetime._say("conditions: table refreshed through the tunnel")
+        return 0
     except Fail as f:
         lifetime._say(str(f))
         return 1
@@ -114,11 +134,15 @@ def check(options: Options, lock: Lock) -> int:
 
 def main(argv: list[str]) -> int:
     try:
-        if not argv or argv[0] != "check":
-            raise Fail("args", "unknown command (use: check)")
-        options = parse(argv[1:])
+        if not argv or argv[0] not in ("check", "refresh-conditions"):
+            raise Fail("args", "unknown command (use: check, refresh-conditions)")
+        if argv[0] == "refresh-conditions" and len(argv) > 1:
+            raise Fail("args", "refresh-conditions takes no arguments")
+        options = parse(argv[1:]) if argv[0] == "check" else None
     except Fail as f:
         print(f)
         return 1
     lock = Lock()
+    if options is None:
+        return lifetime.guarded(lambda: refresh_conditions(lock), lock)
     return lifetime.guarded(lambda: check(options, lock), lock)

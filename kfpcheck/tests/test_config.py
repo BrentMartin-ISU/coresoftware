@@ -31,3 +31,27 @@ def test_paths_side_by_side():
     assert config.WORK == Path.home() / "kfpcheck"
     assert config.SHM.name == "kfpcheck" and str(config.SHM).startswith("/run/user/")
     assert config.OLD_LOCK == Path.home() / "kfp_check" / "check.lock"
+
+
+@pytest.mark.parametrize("line", ["KFPCHECK_CDB_TIMESTAMP = 'abc'", "KFPCHECK_PROXY_PORT = 70000",
+                                  "KFPCHECK_PROXY_PORT = 0", "KFPCHECK_CDB_TIMESTAMP = '-5'"])
+def test_keys_validated(tmp_path, monkeypatch, line):
+    f = tmp_path / "c.toml"
+    f.write_text(line + "\n")
+    monkeypatch.setenv("DEVTOOLS_CONFIG", str(f))
+    with pytest.raises(config.ConfigError):
+        config.load()
+
+
+def test_conditions_keys_read(tmp_path, monkeypatch):
+    f = tmp_path / "c.toml"
+    f.write_text("KFPCHECK_CDB_TIMESTAMP = 12345\nKFPCHECK_PROXY_PORT = 4321\nKFPCHECK_TUNNEL_HINT = 'start it'\n")
+    monkeypatch.setenv("DEVTOOLS_CONFIG", str(f))
+    cfg = config.load()
+    assert (cfg.cdb_timestamp, cfg.proxy_port, cfg.tunnel_hint) == (12345, 4321, "start it")
+
+
+def test_check_paths():
+    assert config.REPO == config.PACKAGE.parent.parent / "coresoftware"
+    assert config.PKG == config.REPO / "offline" / "packages" / "KFParticle_sPHENIX"
+    assert config.MACROS == config.PACKAGE / "macros"
