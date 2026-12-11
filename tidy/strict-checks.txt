@@ -2,7 +2,7 @@
 # on the lines a branch changes and never refuses a push for them. One exact check name per line (no wildcards or -name: they
 # are ignored); text after "#" is ignored.
 # Left out on purpose (they clash with sPHENIX/ROOT idioms): unchecked v[i] access, std::endl, short names like px,
-# if (ptr), C arrays (TTree branches), include-cleaner (wrong with the local stubs), magic numbers, style-only modernize.
+# if (ptr), C arrays (TTree branches), include-cleaner (noisy on ROOT headers), magic numbers, style-only modernize.
 
 # bugs and memory
 cppcoreguidelines-owning-memory               # a new with no owner type: the GlobalVertexReco leak pattern

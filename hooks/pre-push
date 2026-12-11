@@ -20,22 +20,18 @@ CI_SET="$TIDY/logs/.prepush_ci"
 # The stricter hits of this push are also written here: VS Code shows the hook's output only when a push fails.
 REPORT="$TIDY/logs/strict-last-push.log"
 mkdir -p "$TIDY/logs"; : >"$REPORT"
-# Stricter checks the repo enables under an old hicpp alias. LLVM 23 has no hicpp checks, so locally they look
-# report-only, but a CI clang-tidy that still has hicpp enforces them. Such hits get tagged. "check=alias" pairs:
+# Stricter checks the repo also enables under a hicpp alias. The stack's clang-tidy (LLVM 20) has the hicpp checks,
+# so their hits count as CI warnings and can refuse; the tag below only appears with a clang-tidy that lacks hicpp
+# (LLVM 23 removed them). "check=alias" pairs:
 HICPP_ALIASES="cppcoreguidelines-pro-type-member-init=hicpp-member-init
 cppcoreguidelines-special-member-functions=hicpp-special-member-functions"
 ALIASED=$(while IFS='=' read -r chk alias; do
   grep -qE "^[[:space:]]*${alias}[[:space:]]*,?[[:space:]]*\$" "$REPO/.clang-tidy" 2>/dev/null && echo "$chk=$alias"
 done <<<"$HICPP_ALIASES" | paste -sd, -)
 
-# the checks the repo's .clang-tidy enables (these may refuse a push), one per line, for the .cc in $1
-ci_checks() {
-  (
-    source "$TIDY/../config.local" || exit 1
-    ct="$LLVM_BIN/clang-tidy.exe"; [ -x "$ct" ] || ct="$LLVM_BIN/clang-tidy"
-    cd "$REPO" && "$ct" --list-checks "$1" -- 2>/dev/null | sed -n 's/^ \{1,\}\([a-z].*\)$/\1/p'
-  )
-}
+# the checks the repo's .clang-tidy enables (these may refuse a push), one per line, for the .cc in $1, as the same
+# clang-tidy that run_tidy.sh uses sees them
+ci_checks() { bash "$TIDY/run_tidy.sh" --list-checks "$1" 2>/dev/null; }
 
 # split warning lines ("path:line message [check,alias]") on stdin: $1 = ci prints those to refuse on, strict the
 # report-only ones. A warning is report-only when one of its names is in $STRICT and none is enabled by the repo.

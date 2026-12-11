@@ -1,16 +1,11 @@
 # Copy to config.local (ignored by git) and fill in for this machine. Sourced by tidy/run_tidy.sh and the hooks.
 # Paths use forward slashes; Git Bash style (/c/...) works for all of them.
 
-# folder holding clang-tidy and clang-format (e.g. the LLVM bin folder of the VS Code C/C++ extension)
+# folder holding clang-format (e.g. the LLVM bin folder of the VS Code C/C++ extension); pre-commit's format warning
 LLVM_BIN=/c/path/to/LLVM/bin
-# a mingw64 toolchain whose headers clang-tidy uses for the standard library (e.g. WinLibs)
-MINGW64=/c/path/to/mingw64
-# GCC version folder inside $MINGW64/lib/gcc/x86_64-w64-mingw32/
-GCC_VERSION=16.2.0
-# local copies of external headers: KFParticle/KFParticle, HepMC2, CLHEP-include folders under this one
-EXT_HEADERS=/c/path/to/external-headers
-# ROOT's include folder
-ROOT_INCLUDE=/c/root/include
+# clang-tidy runs inside WSL with the sPHENIX stack from CVMFS (tidy/run_tidy.sh): the distro and the release
+WSL_DISTRO=Ubuntu
+SPHENIX_RELEASE=ana.590
 # pre-commit rule R5: an extended regex of private names that must never be committed (BNL login or tunnel hosts,
 # proxy settings, ...). This machine's user folder and computer name are always checked. Example:
 # PRIVATE_PATTERNS='gateway[.]example[.]org|my-proxy-host'

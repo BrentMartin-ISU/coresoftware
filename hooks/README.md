@@ -27,7 +27,9 @@ Project rules (`pre-commit`, added lines only, so existing code never blocks a c
 - It uses `../tidy/run_tidy.sh` (CI flags, header filter = the package folder of each changed `.cc`).
 - It checks the working tree, so it runs only when the pushed commit is HEAD and the changed files have no uncommitted edits. Otherwise it says why and lets the push go.
 - It expects the upstream remote to be called `upstream`.
-- It takes about 1–2 minutes per changed `.cc`.
+- It runs the sPHENIX stack's clang-tidy (LLVM 20, as the CI job) inside WSL, on the release headers from CVMFS, so
+  WSL with CVMFS is needed (the kfp_check setup). About 20 s per changed `.cc`, up to 2 minutes for files that pull
+  in ACTS.
 - Only changed lines can refuse a push.
 - Stricter checks, report only: `../tidy/strict-checks.txt` lists checks beyond the repo's `.clang-tidy`. They run in
   the same clang-tidy pass, and their hits on changed lines print under "stricter checks (report only)". They never
@@ -36,9 +38,10 @@ Project rules (`pre-commit`, added lines only, so existing code never blocks a c
   ignored, because they would change which checks can refuse.
 - A successful push from VS Code shows none of this output, so the stricter hits of the last push are also written to
   `../tidy/logs/strict-last-push.log` (emptied at the start of each push).
-- LLVM 23 has no `hicpp-*` checks, and the repo's `.clang-tidy` lists 28 of them, so locally those don't run. Two
-  of the stricter checks are their aliases (`hicpp-member-init`, `hicpp-special-member-functions`). Their hits are
-  tagged, because a CI clang-tidy that still has hicpp enforces them.
+- The repo's `.clang-tidy` enables 28 `hicpp-*` checks. LLVM 20 has them, so they run and can refuse, as in CI.
+  Two of the stricter checks are their aliases (`hicpp-member-init`, `hicpp-special-member-functions`), so their
+  hits count as CI warnings. A tag on such hits appears only with a clang-tidy without hicpp (LLVM 23 removed them).
 - Everything it prints goes to stderr, because VS Code shows only stderr when a push fails.
 
-clang-format and clang-tidy are found through `LLVM_BIN` in `../config.local`. Without it, `pre-commit` skips the format warning.
+clang-format (Windows) is found through `LLVM_BIN` in `../config.local`; without it, `pre-commit` skips the format warning.
+clang-tidy comes from the sPHENIX stack in WSL (`SPHENIX_RELEASE`, `WSL_DISTRO` in `../config.local`).

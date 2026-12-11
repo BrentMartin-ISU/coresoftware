@@ -7,7 +7,7 @@ It holds tools only: no data, no outputs, no results.
 | Folder | What |
 |---|---|
 | `hooks/` | git hooks that run CI's cheap checks before a commit or push (see `hooks/README.md`) |
-| `tidy/` | `run_tidy.sh`: clang-tidy with the repo's `.clang-tidy` and the CI job's flags, without a full sPHENIX build (`stubs/` stand in for ACTS/Eigen headers) |
+| `tidy/` | `run_tidy.sh`: the sPHENIX stack's clang-tidy (LLVM 20) with the repo's `.clang-tidy` and the CI job's flags, run in WSL on the release headers from CVMFS: no sPHENIX build and no local header copies. Test: `bash tidy/tests/test_run_tidy.sh` |
 
 ## Setup
 
