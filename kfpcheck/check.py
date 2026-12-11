@@ -9,7 +9,7 @@ import shutil
 import time
 from pathlib import Path
 
-from kfpcheck import build, compare, conditions, config, jobs, repo, verdict
+from kfpcheck import build, compare, conditions, config, jobs, repo, scenarios, verdict
 from kfpcheck.errors import Fail
 from kfpcheck.lifetime import _say as say
 
@@ -171,6 +171,22 @@ def stage_perf(dirs: tuple[Path, Path], prefixes: tuple[Path, Path], events: int
     return g
 
 
+def stage_scenarios(prefix: Path, table: Path, run: Path) -> None:
+    """The failure scenarios on the build in PREFIX (the new one): every expectation must hold."""
+    try:
+        ok, n, failures = scenarios.run_all(prefix, table, run)
+    except (ValueError, config.ConfigError) as e:
+        raise fail("scenarios", str(e)) from None
+    if n == 0:
+        raise Fail("scenarios", f"no scenarios found in {config.SCENARIOS}")
+    if failures:
+        for line in failures:
+            say(f"  {line}")
+        names = sorted({line.split(":")[0].removeprefix("failed ") for line in failures})
+        raise fail("scenarios", f"{ok}/{n} ok, {' '.join(names)} failed", run)
+    say(f"scenarios: {ok}/{n} ok")
+
+
 def stage_history(sha: str, label: str, events: int, dirs: tuple[Path, Path], run: Path) -> None:
     hist = config.WORK / "perf_history.csv"
     phys = [line for line in (run / "compare.log").read_text(errors="replace").splitlines()
@@ -203,7 +219,7 @@ def run(options, run: Path) -> int:
         say(f"coverage: {cov}")
     g = stage_perf(dirs, prefixes, options.events, table, run)
     if options.scenarios:
-        say("scenarios: not ported yet (plan 3c)")
+        stage_scenarios(prefixes[1], table, run)
     stage_history(sha, label, options.events, dirs, run)
     say(f"disk: {cli.human(cli.free_bytes())} free, took {since(t_start)}")
     line, code = verdict.verdict(changed, g, g.dropped, f"base {sha[:7]} vs {label} [{MODE}]")

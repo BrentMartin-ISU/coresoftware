@@ -1,0 +1,6 @@
+# every line must hold: exit=, contains= (job log), absent= (no output file of that name), events= (events
+# processed), same_as= (outputs identical to that scenario's); nevents= is how many events to run (default 20)
+exit=0
+contains=no decay descriptor set (setDecayDescriptor), KFParticle is not registered
+absent=*.root
+events=20

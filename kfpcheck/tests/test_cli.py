@@ -32,7 +32,9 @@ def private_paths(tmp_path, monkeypatch):
     (["check", "--base", "g" * 7], "FAIL args: --base needs a commit sha (7-40 hex digits)"),
     (["check", "--offline", "--refresh"], "FAIL args: --offline and --refresh exclude each other"),
     (["check", "--memcheck"], "FAIL args: unknown argument (use --events N, --offline, --refresh, --no-scenarios, --base SHA)"),
-    ([], "FAIL args: unknown command (use: check, refresh-conditions)"),
+    ([], "FAIL args: unknown command (use: check, status, refresh-conditions, install)"),
+    (["stat"], "FAIL args: unknown command (use: check, status, refresh-conditions, install)"),
+    (["status", "-v"], "FAIL args: status takes no arguments"),
 ])
 def test_args(argv, line, capsys):
     assert cli.main(argv) == 1
@@ -80,3 +82,30 @@ def test_stage_fail_printed(capsys, monkeypatch):
     monkeypatch.setattr(check, "run", stages)
     assert cli.main(["check", "--events", "5"]) == 1
     assert capsys.readouterr().out.splitlines()[-1] == "FAIL compare: broken"
+
+
+def test_check_writes_check_log(capsys, monkeypatch):
+    def stages(options, run):
+        print("stage one: from print, not kept")
+        from kfpcheck.lifetime import _say
+        _say("compare: identical")
+        _say("PASS base abc")
+        return 0
+    monkeypatch.setattr(check, "run", stages)
+    assert cli.main(["check", "--events", "5"]) == 0
+    out = capsys.readouterr().out.splitlines()
+    run = sorted((config.WORK / "runs").iterdir())[-1]
+    kept = (run / "check.log").read_text().splitlines()
+    assert kept == [line for line in out if not line.startswith("stage one")] and kept[-1] == "PASS base abc"
+    assert kept[0].startswith("preflight: ok")
+    from kfpcheck import lifetime
+    lifetime._say("after the check")  # the log ends with the check
+    assert (run / "check.log").read_text().splitlines()[-1] == "PASS base abc"
+
+
+def test_status_runs_outside_the_check(capsys, monkeypatch):
+    from kfpcheck import lifetime, status
+    monkeypatch.setattr(status, "report", lambda: ["setup: x", "running: no check"])
+    monkeypatch.setattr(lifetime, "guarded", lambda *a, **k: pytest.fail("status must not run as a check"))
+    assert cli.main(["status"]) == 0
+    assert capsys.readouterr().out.splitlines() == ["setup: x", "running: no check"]

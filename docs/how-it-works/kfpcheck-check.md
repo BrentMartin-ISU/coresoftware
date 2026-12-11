@@ -24,7 +24,7 @@ order of `check.run`.
 | compare | every nTuple, base against new (`compare.py`) | `identical` · `differences in Kpi, … (nTuples kept in …)` · `FAIL compare: …` |
 | coverage | channels with no base nTuple, so never compared | `untested channels: KKpi, pKpi` (not graded) |
 | perf | CPU, memory and physics grades, with the CPU repeat (`verdict.py`) | indented flag lines, then `<i> improved, <d> degraded[, timing unreliable]` |
-| scenarios | not ported yet (plan 3c) | `not ported yet (plan 3c)` (not graded; skipped with `--no-scenarios`) |
+| scenarios | the 6 failure scenarios on the new build (`scenarios.py`, below) | `6/6 ok` · indented `failed <name>: <why>` lines, then `FAIL scenarios: 4/6 ok, <names> failed (log: …)` (skipped with `--no-scenarios`) |
 | history | one row in `~/kfpcheck/perf_history.csv` | `kfp cpu new/base, last 5 checks: 1.02 1.00 (…)` |
 | disk | free space and total time | `<free> free, took <N>s` |
 | verdict | the last line | `PASS …` (exit 0) · `CHANGED: <i> improved, <d> degraded — …` (exit 3) |
@@ -44,7 +44,7 @@ compare: identical
 coverage: untested channels: KKpi, pKpi
   memory not graded under 989 events
 perf: 0 improved, 0 degraded
-scenarios: not ported yet (plan 3c)
+scenarios: 6/6 ok
 history: kfp cpu new/base, last 5 checks: 1.02 1.00 (~/kfpcheck/perf_history.csv)
 disk: 179.8GiB free, took 283s
 PASS base 9cbe2f5 vs working tree (2 files changed) [offline]
@@ -62,10 +62,36 @@ Everything a check keeps is in its run folder, `~/kfpcheck/runs/<time>/`. The la
 | `perf-<side>.txt`, `cpu_monitor-<side>.csv` | each job's CPU time and memory, and the machine load sampled every 5 s |
 | `compare.log` | the comparison macro, then the physics summary (`KFPPHYS` lines) |
 | `ntuples/base/`, `ntuples/new/` | the differing nTuples, when there are any |
+| `scenario-<name>.log`, `compare-<name>-<other>.log` | each scenario's job, and its `same_as` comparison |
 
 The builds stay in `~/kfpcheck/builds/` (`base-<release>-<sha>`, and `new`). The history is
 `~/kfpcheck/perf_history.csv`, and the conditions table is in `~/kfpcheck/conditions/`. The jobs' working files
 live in RAM (`/run/user/<uid>/kfpcheck/`) and are removed when the check ends, however it ends.
+
+## The failure scenarios
+
+A scenario checks how KFParticle behaves when it is set up wrongly: an empty or unparsable decay descriptor, a
+missing track map, a good module next to broken ones. Each is a pair of files in `kfpcheck/failure_scenarios/`:
+- `<name>.C` defines `kfpcheck_scenario()`. `Fun4All_HF.C` loads it, through `KFPCHECK_SCENARIO`, just before the
+  KFParticle modules are made, so it can change the channel settings or register modules of its own. Shared
+  helpers are in `common.C`;
+- `<name>.expect` says what must hold. Every line must hold:
+
+| Line | Holds when |
+|---|---|
+| `exit=0` | the job exited with that code |
+| `contains=<text>` / `lacks=<text>` | the job log has / does not have the text |
+| `present=<glob>` / `absent=<glob>` | an output file with a matching name was / was not written |
+| `events=<n>` | the job processed that many events |
+| `same_as=<other>` | the outputs are identical to scenario `<other>`'s (which runs first: names sort) |
+| `nevents=<n>` | not a check: how many events to run (default 20) |
+
+On top of the file, every scenario must show `KFPCHECK_SCENARIO loaded` in its log (otherwise the job ran the
+plain macro and could pass by accident), leave no job running, and load the new build's library. A scenario counts
+as held only when nothing about it failed.
+
+The 6 scenarios take about 8 minutes (one job each). Skip them with `--no-scenarios` when you only want the
+comparison. To add one, put a new `.C` and `.expect` pair in the folder; nothing else changes.
 
 ## Good news must be earned: the gate
 
@@ -136,3 +162,27 @@ the nTuples alone gives `CHANGED: 0 improved, 0 degraded`. The thresholds are in
 | peak memory (full runs only) | 5 % |
 | yield in the mass window | 2 % |
 | median mass error, fit width | 2 % |
+
+## Status: what is going on
+
+`python3 -m kfpcheck status` only reads, so it is safe while a check runs. It never takes the lock: a check that
+started at that moment would be refused. It finds who holds the lock in `/proc/locks` instead. It prints:
+
+```
+setup: CernVM-FS version 2.14.2, apptainer version 1.6.0, /cvmfs/sphenix.sdcc.bnl.gov mounted
+running: no check; scopes: none; job processes: none
+last run: ~/kfpcheck/runs/20261211-140000: PASS base 9cbe2f5 vs working tree (2 files changed) [offline]
+builds: 2 in ~/kfpcheck/builds
+  base-ana.590-9cbe2f5…: complete, 24MiB, 0 days old
+  new: complete, 24MiB, 0 days old
+releases: pinned ana.590 (complete), newest complete: ana.587 ana.588 ana.589 ana.590 ana.591
+```
+
+- **running** names the pid that holds the lock (an old-harness check holds the same lock), any `kfpcheck-*`
+  scopes, and any processes that look like jobs. Processes left after a check has ended are leftovers.
+- **last run** is the last line of that run's `check.log`, which keeps every line the check printed. Runs from
+  before `check.log` existed show `no check.log`.
+- **builds:** a base is complete only with the marker its build writes last, so a base that was interrupted shows
+  `incomplete` and is rebuilt by the next check.
+- **releases** is what you could move the pin (`SPHENIX_RELEASE` in `config.local.toml`) to. A release without
+  `lib64` is still being installed on CVMFS, so it doesn't count as complete.

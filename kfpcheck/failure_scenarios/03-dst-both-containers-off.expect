@@ -1,0 +1,4 @@
+exit=0
+contains=disabled both the SvtxTrackMap and KFParticle_Container
+absent=*.root
+events=20

@@ -298,10 +298,12 @@ def _perf_finish(out: Path, host: Path) -> None:
 
 
 def run_side(name: str, prefix: Path, nevents: int, conditions: Path, *, macros: Path | None = None,
-             mem_max: str = "3200M", timeout: int | None = None) -> int:
+             mem_max: str = "3200M", timeout: int | None = None, scenario: Path | None = None) -> int:
     """Runs the reference macro on NEVENTS events of the DST with the KFParticle build in PREFIX, in the container,
     in scope kfpcheck-<pid>-NAME (memory cap, no swap, time limit). Output in SHM/run/NAME, host files (log, load
-    samples) in SHM/host/NAME. Returns 0 ok, 124 timed out, 3 unsafe output, otherwise the job's exit."""
+    samples) in SHM/host/NAME. Returns 0 ok, 124 timed out, 3 unsafe output, otherwise the job's exit.
+    SCENARIO: a failure scenario file; its folder's .C files are copied next to the macros and the macro loads it.
+    Without it the job gets no KFPCHECK_SCENARIO, even if this process's environment has one."""
     if not valid_name(name) or type(nevents) is not int or nevents <= 0 or not MEM.fullmatch(mem_max):
         raise ValueError("bad job arguments")
     if timeout is not None and (type(timeout) is not int or timeout <= 0):
@@ -314,6 +316,9 @@ def run_side(name: str, prefix: Path, nevents: int, conditions: Path, *, macros:
     out, host, ref = shmdir(f"run/{name}"), shmdir(f"host/{name}"), shmdir(f"macros-{name}")
     for macro in Path(macros or config.MACROS).glob("*.C"):
         shutil.copy(macro, ref)
+    if scenario is not None:
+        for macro in Path(scenario).parent.glob("*.C"):
+            shutil.copy(macro, ref)
     seconds = timeout or job_timeout(nevents)
     monitor = None
 
@@ -324,6 +329,10 @@ def run_side(name: str, prefix: Path, nevents: int, conditions: Path, *, macros:
 
     try:
         env = {**os.environ, "KFPCHECK_KAPPA_CSV": str(cfg.kappa_csv), "KFPCHECK_CONDITIONS": str(conditions)}
+        for key in ("KFPCHECK_SCENARIO", "APPTAINERENV_KFPCHECK_SCENARIO", "SINGULARITYENV_KFPCHECK_SCENARIO"):
+            env.pop(key, None)  # apptainer passes the prefixed names into the container too
+        if scenario is not None:
+            env["KFPCHECK_SCENARIO"] = str(ref / Path(scenario).name)
         rc = in_container(
             name, seconds,
             [("ro", cfg.dst.parent), ("ro", ref), ("ro", JOB_SCRIPT.parent), ("ro", conditions.parent),

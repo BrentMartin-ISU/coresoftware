@@ -2,6 +2,7 @@
 import re
 import subprocess
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -14,7 +15,10 @@ LOCAL = ROOT / "config.local.toml"
 def private_values() -> list[str]:
     cfg = config.load()
     values = [str(cfg.dst) if cfg.dst else "", str(cfg.kappa_csv) if cfg.kappa_csv else "",
-              str(cfg.cdb_timestamp) if cfg.cdb_timestamp else "", cfg.tunnel_hint]
+              str(cfg.cdb_timestamp) if cfg.cdb_timestamp else "", cfg.tunnel_hint,
+              str(cfg.cvmfs_key) if cfg.cvmfs_key else "", cfg.cvmfs_server or ""]
+    if cfg.cvmfs_server:
+        values.append(urlsplit(cfg.cvmfs_server).hostname or "")
     if cfg.dst:
         values.append(cfg.dst.name)
         runs = re.findall(r"-(\d{6,})-", cfg.dst.name)  # the run number in a DST name, zero-padded
@@ -24,8 +28,16 @@ def private_values() -> list[str]:
 
 def private_numbers() -> list[str]:
     """Short numbers (the proxy port) are private too, but match only as a whole number."""
-    port = config.load().proxy_port
-    return [str(port)] if port else []
+    cfg = config.load()
+    numbers = [str(cfg.proxy_port)] if cfg.proxy_port else []
+    return numbers
+
+
+def private_ports() -> list[str]:
+    """The CVMFS server's port, as it appears in a URL (":<port>"): the bare number is also the cache size."""
+    cfg = config.load()
+    port = urlsplit(cfg.cvmfs_server).port if cfg.cvmfs_server else None
+    return [f":{port}"] if port else []
 
 
 def test_no_private_values():
@@ -44,4 +56,5 @@ def test_no_private_values():
         text = path.read_text(errors="replace")
         found += [f"{name}: value #{i}" for i, v in enumerate(values) if v in text]
         found += [f"{name}: a private number" for v in private_numbers() if re.search(rf"\b{v}\b", text)]
+        found += [f"{name}: a private port" for v in private_ports() if re.search(rf"{v}\b", text)]
     assert not found, found

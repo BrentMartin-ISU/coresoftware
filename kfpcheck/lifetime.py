@@ -5,6 +5,7 @@ TERM, INT and HUP become SystemExit(143 / 130 / 129), the exit codes a shell giv
 exception unwinds. kill -9 cannot be caught: its scopes live on, and the next check sweeps them.
 """
 import signal
+from pathlib import Path
 from typing import Callable
 
 from kfpcheck import config, jobs
@@ -13,6 +14,7 @@ from kfpcheck.lock import Lock
 EXIT = {signal.SIGTERM: 143, signal.SIGINT: 130, signal.SIGHUP: 129}
 RAM_NAMES = ("run", "host", "stage")
 RAM_PREFIXES = ("src-", "macros-", "ctmp-", "build-", "conditions-")
+_log: Path | None = None  # the check's own log (runs/<ts>/check.log): every line said is kept there too
 
 
 def _exit_on(signum, _frame):
@@ -21,11 +23,23 @@ def _exit_on(signum, _frame):
     raise SystemExit(EXIT[signum])
 
 
+def log_to(path: Path | None) -> None:
+    """From now on every line said is appended to PATH as well (None: no more)."""
+    global _log
+    _log = path
+
+
 def _say(line: str) -> None:
     try:
         print(line, flush=True)
     except OSError:  # the terminal is gone (HUP): the cleanup still runs
         pass
+    if _log is not None:
+        try:
+            with _log.open("a") as f:
+                f.write(line + "\n")
+        except OSError:  # a full disk or a removed run folder must not stop the check
+            pass
 
 
 def remove_ram_folders() -> None:

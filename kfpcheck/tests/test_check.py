@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from kfpcheck import build, check, cli, compare, conditions, config, jobs, repo
+from kfpcheck import build, check, cli, compare, conditions, config, jobs, repo, scenarios
 
 SHA = "a1b2c3d" + "0" * 33
 CHANNELS = ("Kpi", "pipi")
@@ -167,10 +167,33 @@ def test_failed_new_build(stages, capsys, monkeypatch):
     assert str(e.value) == f"FAIL build new: build failed (log: {stages / 'build-new.log'})"
 
 
-def test_scenarios_line(stages, capsys):
+def test_scenario_failure_gives_fail(stages, capsys, monkeypatch):
+    monkeypatch.setattr(scenarios, "run_all", lambda prefix, table, run: (
+        4, 6, ['failed 04-missing-track-map: log lacks "x"', "failed 02-unparsable-descriptor: job exited 1, "
+               "expected 0", "failed 04-missing-track-map: job processes left running"]))
+    with pytest.raises(check.Fail) as e:
+        check.run(cli.Options(events=20, scenarios=True), stages)
+    out = capsys.readouterr().out.splitlines()
+    assert out[-3:] == ['  failed 04-missing-track-map: log lacks "x"',
+                        "  failed 02-unparsable-descriptor: job exited 1, expected 0",
+                        "  failed 04-missing-track-map: job processes left running"]
+    assert str(e.value) == (f"FAIL scenarios: 4/6 ok, 02-unparsable-descriptor 04-missing-track-map failed "
+                            f"(log: {stages})")
+    assert not any(line.startswith("PASS") for line in out)
+
+
+def test_scenarios_pass_line(stages, capsys, monkeypatch):
+    seen = []
+    monkeypatch.setattr(scenarios, "run_all", lambda prefix, table, run: seen.append(prefix) or (6, 6, []))
     rc = check.run(cli.Options(events=20, scenarios=True), stages)
     out = capsys.readouterr().out.splitlines()
-    assert "scenarios: not ported yet (plan 3c)" in out and rc == 0
+    assert "scenarios: 6/6 ok" in out and rc == 0 and seen == [build.NEW_PREFIX]
+
+
+def test_no_scenarios_skips(stages, capsys, monkeypatch):
+    monkeypatch.setattr(scenarios, "run_all", lambda *a: pytest.fail("scenarios must not run"))
+    rc, out = run_check(stages, capsys)
+    assert rc == 0 and not any(line.startswith("scenarios") for line in out)
 
 
 # ---- slow: whole checks on this machine (real builds, jobs, comparison); the old harness's conditions table

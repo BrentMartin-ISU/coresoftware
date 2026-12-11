@@ -15,3 +15,7 @@ KFPCHECK_KAPPA_CSV = '/mnt/c/path/to/kappa_lookup.csv'
 KFPCHECK_CDB_TIMESTAMP = 12345
 KFPCHECK_PROXY_PORT = 54321
 KFPCHECK_TUNNEL_HINT = 'start the conditions tunnel, then run the check again'
+# kfpcheck install: the CVMFS repository key (copied from the cluster into the private work folder) and the
+# CVMFS server URL, with @fqrn@ where the repository name goes
+KFPCHECK_CVMFS_KEY = '/home/you/kfpcheck/keys/repository.pub'
+KFPCHECK_CVMFS_SERVER = 'http://cvmfs.example.org/cvmfs/@fqrn@'

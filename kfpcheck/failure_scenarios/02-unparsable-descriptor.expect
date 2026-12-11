@@ -1,0 +1,4 @@
+exit=0
+contains=can't parse decay descriptor [D0 -> K^- notAParticle^+]cc
+absent=*.root
+events=20

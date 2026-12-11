@@ -130,3 +130,45 @@ def test_in_container_cleans_ctmp(tmp_path, monkeypatch):
     assert no_ctmp()
     assert record.read_text().splitlines()[-4:] == ["bash", str(script), "a", "2"]
     assert "hello" in log.read_text()
+
+
+@pytest.fixture
+def recorded_side(tmp_path, monkeypatch):
+    """run_side with the container replaced: records the env it got and the macro folder's files at call time."""
+    monkeypatch.setattr(config, "SHM", tmp_path / "shm")
+    inputs = tmp_path / "in"
+    inputs.mkdir()
+    cfg = config.Config(dst=inputs / "dst.root", kappa_csv=inputs / "kappa.csv", release="ana.590", distro="Ubuntu")
+    monkeypatch.setattr(config, "load", lambda: cfg)
+    seen = {}
+
+    def in_container(name, seconds, binds, script, args, *, log, env=None, **kw):
+        seen["env"] = env
+        ref = Path(args[3])
+        seen["files"] = sorted(p.name for p in ref.iterdir())
+        Path(log).write_text("done\n")
+        return 0
+    monkeypatch.setattr(jobs, "in_container", in_container)
+    return seen
+
+
+def test_scenario_env_scrubbed(recorded_side, tmp_path, monkeypatch):
+    monkeypatch.setenv("KFPCHECK_SCENARIO", "/x/evil.C")
+    assert jobs.run_side("t-plain", tmp_path / "prefix", 5, tmp_path / "table.txt") == 0
+    assert "KFPCHECK_SCENARIO" not in recorded_side["env"]
+    assert "Fun4All_HF.C" in recorded_side["files"] and "common.C" not in recorded_side["files"]
+
+
+def test_scenario_env_scrubbed_container_prefixes(recorded_side, tmp_path, monkeypatch):
+    # apptainer passes APPTAINERENV_X / SINGULARITYENV_X into the container as X
+    monkeypatch.setenv("APPTAINERENV_KFPCHECK_SCENARIO", "/x/evil.C")
+    monkeypatch.setenv("SINGULARITYENV_KFPCHECK_SCENARIO", "/x/evil.C")
+    assert jobs.run_side("t-plain", tmp_path / "prefix", 5, tmp_path / "table.txt") == 0
+    assert not [k for k in recorded_side["env"] if k.endswith("KFPCHECK_SCENARIO")]
+
+
+def test_scenario_file_copied(recorded_side, tmp_path):
+    scenario = config.SCENARIOS / "01-empty-descriptor.C"
+    assert jobs.run_side("t-scen", tmp_path / "prefix", 5, tmp_path / "table.txt", scenario=scenario) == 0
+    assert recorded_side["env"]["KFPCHECK_SCENARIO"].endswith("/macros-t-scen/01-empty-descriptor.C")
+    assert {"Fun4All_HF.C", "common.C", "01-empty-descriptor.C"} <= set(recorded_side["files"])

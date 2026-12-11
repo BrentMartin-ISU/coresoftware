@@ -1,0 +1,5 @@
+nevents=50
+exit=0
+contains=can't find SvtxTrackMap node KFPCHECK_NO_SUCH_MAP, KFParticle is off for this run
+absent=*.root
+events=50

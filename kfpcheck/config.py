@@ -16,14 +16,17 @@ WORK = Path.home() / "kfpcheck"                       # builds, runs, history, t
 SHM = Path(f"/run/user/{os.getuid()}/kfpcheck") if hasattr(os, "getuid") else Path("/run/user/0/kfpcheck")
 OLD_LOCK = Path.home() / "kfp_check" / "check.lock"   # the old harness's lock: one check at a time, old or new
 SIF = Path("/cvmfs/sphenix.sdcc.bnl.gov/singularity/sdcc_a9.sif")
-SETUP = Path("/cvmfs/sphenix.sdcc.bnl.gov/alma9.2-gcc-14.2.0/opt/sphenix/core/bin/sphenix_setup.sh")
+STACK = Path("/cvmfs/sphenix.sdcc.bnl.gov/alma9.2-gcc-14.2.0")  # the sPHENIX stack: releases in STACK/release
+SETUP = STACK / "opt" / "sphenix" / "core" / "bin" / "sphenix_setup.sh"
 PACKAGE = Path(__file__).resolve().parent
 REPO = PACKAGE.parent.parent / "coresoftware"          # the checkout beside dev-tools (Part 1's side-by-side contract)
 PKG = REPO / "offline" / "packages" / "KFParticle_sPHENIX"
 MACROS = PACKAGE / "macros"                            # the reference and analysis macros the jobs run
+SCENARIOS = PACKAGE / "failure_scenarios"             # the failure scenarios and their .expect files
 
 KEY_OF = {"dst": "KFPCHECK_DST", "kappa_csv": "KFPCHECK_KAPPA_CSV", "cdb_timestamp": "KFPCHECK_CDB_TIMESTAMP",
-          "proxy_port": "KFPCHECK_PROXY_PORT"}
+          "proxy_port": "KFPCHECK_PROXY_PORT", "cvmfs_key": "KFPCHECK_CVMFS_KEY",
+          "cvmfs_server": "KFPCHECK_CVMFS_SERVER"}
 
 
 class ConfigError(Exception):
@@ -39,6 +42,8 @@ class Config:
     cdb_timestamp: int | None = None    # the conditions timestamp (a run number)
     proxy_port: int | None = None       # the loopback SOCKS port of the conditions tunnel
     tunnel_hint: str = ""               # how to start the tunnel, shown when it is down
+    cvmfs_key: Path | None = None       # the CVMFS repository key (install)
+    cvmfs_server: str | None = None     # the CVMFS server URL with @fqrn@ (install)
 
 
 def _number(raw: dict, key: str, low: int, high: int | None = None) -> int | None:
@@ -58,7 +63,8 @@ def load() -> Config:
                   release=raw.get("SPHENIX_RELEASE") or "ana.590", distro=raw.get("WSL_DISTRO") or "Ubuntu",
                   cdb_timestamp=_number(raw, "KFPCHECK_CDB_TIMESTAMP", 1),
                   proxy_port=_number(raw, "KFPCHECK_PROXY_PORT", 1, 65535),
-                  tunnel_hint=raw.get("KFPCHECK_TUNNEL_HINT") or "")
+                  tunnel_hint=raw.get("KFPCHECK_TUNNEL_HINT") or "",
+                  cvmfs_key=as_path("KFPCHECK_CVMFS_KEY"), cvmfs_server=raw.get("KFPCHECK_CVMFS_SERVER") or None)
 
 
 def require(cfg: Config, *names: str) -> None:

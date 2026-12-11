@@ -4,7 +4,8 @@ import pytest
 from devtools_config import load_config
 
 DEFAULTS = {"KFPCHECK_DST": "", "KFPCHECK_KAPPA_CSV": "", "WSL_DISTRO": "", "SPHENIX_RELEASE": "", "PRIVATE_PATTERNS": "",
-            "KFPCHECK_CDB_TIMESTAMP": "", "KFPCHECK_PROXY_PORT": "", "KFPCHECK_TUNNEL_HINT": ""}
+            "KFPCHECK_CDB_TIMESTAMP": "", "KFPCHECK_PROXY_PORT": "", "KFPCHECK_TUNNEL_HINT": "",
+            "KFPCHECK_CVMFS_KEY": "", "KFPCHECK_CVMFS_SERVER": ""}
 
 
 def test_missing_file_gives_defaults(tmp_path):

@@ -1,0 +1,5 @@
+exit=0
+contains=no decay descriptor set (setDecayDescriptor), KFParticle is not registered
+contains=can't find SvtxTrackMap node KFPCHECK_NO_SUCH_MAP, KFParticle is off for this run
+events=20
+same_as=05a-good-alone
