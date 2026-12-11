@@ -14,9 +14,9 @@ before it pushes. If the program exits non-zero, git stops. We no longer write t
 | | `project-rules` | R1–R3 (KFParticle) and R5 (private names) on **added** lines | yes |
 | | `clang-format-warn` | shows what clang-format would change on the changed lines; silent while finishing a merge (upstream's format is not ours to fix) | no, warns only |
 | after the message is written | `no-pr-refs` | finds `#123`, `owner/repo#123`, `GH-123`, pull/issue links | yes |
-| `git push` | `pre-push` (old bash hook) | clang-tidy on changed lines, in WSL | yes |
+| `git push` | `tidy-changed` | clang-tidy (CI flags, in WSL) on the lines the branch changed; see `tidy.md` | yes |
 
-The push check is still the old bash script, run by a three-line shim in `.git/hooks/pre-push`. Part 2 replaces it.
+The push check is described in its own note, `tidy.md`.
 
 ## Where each rule lives
 
@@ -81,14 +81,7 @@ Then, in `coresoftware`:
 
 ```
 git config --unset core.hooksPath               # pre-commit refuses to install while it is set
-../coresoftware-devtools/.venv/Scripts/pre-commit install -c ../coresoftware-devtools/.pre-commit-config.yaml -t pre-commit -t commit-msg
-```
-
-Until Part 2, also write `.git/hooks/pre-push`:
-
-```
-#!/bin/sh
-exec bash ../coresoftware-devtools/hooks/pre-push "$@"
+../coresoftware-devtools/.venv/Scripts/pre-commit install -c ../coresoftware-devtools/.pre-commit-config.yaml -t pre-commit -t commit-msg -t pre-push
 ```
 
 ## Rollback to the old bash hooks
@@ -97,9 +90,9 @@ In `coresoftware`, in Git Bash:
 
 ```
 ../coresoftware-devtools/.venv/Scripts/pre-commit uninstall -t pre-commit -t commit-msg
-rm .git/hooks/pre-push
 git -C ../coresoftware-devtools checkout d5bc03bf5 -- hooks/pre-commit hooks/commit-msg hooks/tests/test_rules.sh
 git config core.hooksPath C:/Users/<you>/coresoftware-devtools/hooks
 ```
 
-`d5bc03bf5` is the last dev-tools commit with the old scripts.
+`d5bc03bf5` is the last dev-tools commit with the old commit scripts. This rolls back the commit hooks only; the push
+hook has its own rollback in `tidy.md`.

@@ -3,7 +3,7 @@ import pytest
 
 from devtools_config import load_config
 
-DEFAULTS = {"LLVM_BIN": "", "WSL_DISTRO": "", "SPHENIX_RELEASE": "", "PRIVATE_PATTERNS": ""}
+DEFAULTS = {"WSL_DISTRO": "", "SPHENIX_RELEASE": "", "PRIVATE_PATTERNS": ""}
 
 
 def test_missing_file_gives_defaults(tmp_path):
@@ -28,3 +28,11 @@ def test_env_override(tmp_path, monkeypatch):
     f.write_text('WSL_DISTRO = "Other"\n')
     monkeypatch.setenv("DEVTOOLS_CONFIG", str(f))
     assert load_config()["WSL_DISTRO"] == "Other"
+
+
+def test_llvm_bin_retired(tmp_path):
+    # the hooks use the pinned clang-format in .venv; a leftover LLVM_BIN line must be noticed, not silently ignored
+    f = tmp_path / "c.toml"
+    f.write_text('LLVM_BIN = "x"\n')
+    with pytest.raises(ValueError, match="unknown key"):
+        load_config(f)

@@ -149,3 +149,20 @@ def test_wsl_failure_refuses(repo, push, capsys):
     rc, _ = push([], exit_code=2, stderr="tidy: /cvmfs/x not readable (is CVMFS mounted in WSL?)\n")
     err = capsys.readouterr().err
     assert rc == 1 and "could not run in WSL" in err and "CVMFS" in err
+
+
+def test_wsl_error_on_stdout_is_named(repo, push, capsys, monkeypatch, tmp_path):
+    # wsl.exe -d <missing distro>: exit 4294967295, its message on stdout in UTF-16, stderr empty
+    (tmp_path / "fake.py").write_text('import sys\nsys.stdout.buffer.write("There is no distribution with the '
+                                      'supplied name.\\r\\n".encode("utf-16-le"))\nsys.exit(-1)\n')
+    add_line_9(repo)
+    rc, _ = push([])
+    err = capsys.readouterr().err
+    assert rc == 1 and "There is no distribution" in err
+
+
+def test_empty_ci_list_drops_strict_only_hits(repo, push, capsys):
+    # without the repo's list nothing can be told apart; report-only checks must still never refuse (as before)
+    add_line_9(repo)
+    rc, _ = push([diag(K, 9, checks=("misc-const-correctness",))], ci=())
+    assert rc == 0

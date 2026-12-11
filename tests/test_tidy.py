@@ -36,3 +36,19 @@ def test_notes_and_chatter_ignored():
 def test_header_warning_deduplicated():
     line = f"{REPO}/K.h:7:1: warning: m [c]\n"
     assert len(parse_diagnostics(line + line, REPO)) == 1
+
+
+def test_tool_failed_only_when_nonzero_without_an_error():
+    from tidy import tool_failed
+    warning = Diagnostic("K.cc", 1, 1, "warning", "m", ("c",))
+    error = Diagnostic("K.cc", 1, 1, "error", "m", ())
+    assert tool_failed(1, [warning]) and tool_failed(1, [])          # a crash next to older warnings is a failure
+    assert not tool_failed(1, [error]) and not tool_failed(0, [])    # compile errors are results
+
+
+def test_release_without_offline_main_is_named():
+    import pytest
+    from stack import check_env
+    with pytest.raises(RuntimeError, match="ana.nosuch"):
+        check_env({"PATH": "/usr/bin"}, "ana.nosuch")
+    check_env({"PATH": "/p", "OFFLINE_MAIN": "/o", "ROOTSYS": "/r", "OPT_SPHENIX": "/s"}, "ana.590")

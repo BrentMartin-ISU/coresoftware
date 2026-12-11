@@ -1,6 +1,6 @@
 # The git hooks of the coresoftware clone, run by pre-commit (installed from requirements-hooks.txt into .venv).
 # Install, in ../coresoftware:
-#   ../coresoftware-devtools/.venv/Scripts/pre-commit install -c ../coresoftware-devtools/.pre-commit-config.yaml -t pre-commit -t commit-msg
+#   ../coresoftware-devtools/.venv/Scripts/pre-commit install -c ../coresoftware-devtools/.pre-commit-config.yaml -t pre-commit -t commit-msg -t pre-push
 # Every hook is local: installing them downloads nothing. Entries are relative to the root of the repo being
 # committed, so coresoftware-devtools must sit beside coresoftware (and its worktrees). See docs/how-it-works/hooks.md.
 # Skip one hook once: SKIP=<id> git commit ...   Skip all once: git commit --no-verify

@@ -1,7 +1,5 @@
 # machine-specific settings and generated files: never committed
-config.local
 tidy/logs/
-tidy/.fwd/
 .venv/
 config.local.toml
 __pycache__/

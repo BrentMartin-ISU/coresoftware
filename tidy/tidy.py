@@ -51,6 +51,12 @@ def parse_diagnostics(text: str, repo: str) -> list[Diagnostic]:
     return list(seen)
 
 
+def tool_failed(returncode: int, diagnostics: list[Diagnostic]) -> bool:
+    """clang-tidy exits non-zero only for compile errors (the repo sets no WarningsAsErrors), which are results.
+    A non-zero exit without any error diagnostic means a file was not checked: a crash, not a clean result."""
+    return returncode != 0 and not any(d.level == "error" for d in diagnostics)
+
+
 def run(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="tidy.py")
     ap.add_argument("--json", action="store_true")
@@ -75,7 +81,7 @@ def run(argv: list[str]) -> int:
     except FileNotFoundError:
         raise RuntimeError("no run-clang-tidy in the sPHENIX stack") from None
     diagnostics = parse_diagnostics(p.stdout + "\n" + p.stderr, repo.as_posix())
-    if p.returncode != 0 and not diagnostics:  # clang-tidy also exits non-zero on compile errors, which we report
+    if tool_failed(p.returncode, diagnostics):
         tail = " | ".join((p.stderr or p.stdout).strip().splitlines()[-3:])
         raise RuntimeError(f"run-clang-tidy failed (exit {p.returncode}): {tail}")
 

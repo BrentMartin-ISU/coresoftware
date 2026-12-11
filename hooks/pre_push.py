@@ -74,7 +74,9 @@ def run_tidy(repo: Path, files: list[str], checks: list[str], header_filter: str
     except FileNotFoundError as e:
         raise TidyFailed(str(e)) from None
     if p.returncode != 0:
-        tail = " | ".join(decode(p.stderr).strip().splitlines()[-3:]) or f"exit {p.returncode}"
+        # tidy.py writes its causes to stderr; wsl.exe writes its own (no such distro, ...) to stdout
+        text = decode(p.stderr).strip() or decode(p.stdout).strip()
+        tail = " | ".join(row.strip() for row in text.splitlines()[-3:]) or f"exit {p.returncode}"
         raise TidyFailed(tail)
     try:
         return json.loads(decode(p.stdout))
@@ -98,7 +100,12 @@ def check(repo: Path, sha: str, base: str, changed: list[str], distro: str, log:
         say(f"clang-tidy could not run in WSL ({distro}): {e}")
         return 1
     ci = set(result.get("ci_checks", []))
-    strict = set(strict_names) if ci else set()  # without the repo's list nothing can be told apart: all count as CI
+    strict = set(strict_names)
+    if not ci:  # without the repo's list nothing can be told apart: drop the stricter checks' hits (as before)
+        say("the repo's check list is missing, so the stricter checks are not reported this time")
+        result["diagnostics"] = [d for d in result["diagnostics"] if not set(d["checks"]) or
+                                not set(d["checks"]) <= strict]
+        strict = set()
     status = 0
     errors = [d for d in result["diagnostics"] if d["level"] == "error"]
     warns = [d for d in result["diagnostics"] if d["level"] == "warning" and "clang-tidy-config" not in d["checks"]]

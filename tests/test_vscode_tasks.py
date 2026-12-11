@@ -28,3 +28,14 @@ def test_tidy_task_has_matcher():
 def test_quick_and_refresh_options():
     assert "-Events 50 -NoScenarios" in tasks()["KFP check, quick"]["command"]
     assert "-Refresh" in tasks()["KFP check, refresh conditions"]["command"]
+
+
+SETTINGS = TEMPLATE.parent.parent / ".vscode" / "settings.json"
+
+
+def test_testing_tab_uses_pytest_from_the_venv():
+    # opened as a folder (or added to a workspace), dev-tools shows its tests in VS Code's Testing tab
+    s = json.loads(SETTINGS.read_text(encoding="utf-8"))
+    assert s["python.testing.pytestEnabled"] is True and s["python.testing.unittestEnabled"] is False
+    assert s["python.defaultInterpreterPath"] == "${workspaceFolder}/.venv/Scripts/python.exe"
+    assert not re.search(r"[A-Za-z]:[\\/]|Users|/home/", SETTINGS.read_text(encoding="utf-8"))

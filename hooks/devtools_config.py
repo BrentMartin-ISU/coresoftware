@@ -7,7 +7,7 @@ import os
 import tomllib
 from pathlib import Path
 
-KEYS = ("LLVM_BIN", "WSL_DISTRO", "SPHENIX_RELEASE", "PRIVATE_PATTERNS")
+KEYS = ("WSL_DISTRO", "SPHENIX_RELEASE", "PRIVATE_PATTERNS")
 DEFAULT_PATH = Path(__file__).resolve().parent.parent / "config.local.toml"
 
 
