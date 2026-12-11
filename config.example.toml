@@ -1,0 +1,11 @@
+# Copy to config.local.toml (ignored by git) and fill in for this machine. Read by the hooks (hooks/devtools_config.py).
+# Every key is optional; an unknown key is refused.
+
+# folder holding a clang-format of your own (the hooks use the pinned clang-format in .venv instead)
+LLVM_BIN = 'C:/path/to/LLVM/bin'
+# clang-tidy runs inside WSL with the sPHENIX stack from CVMFS: the distro and the release
+WSL_DISTRO = 'Ubuntu'
+SPHENIX_RELEASE = 'ana.590'
+# rule R5: a regular expression of private names that must never be committed (access hosts, proxy settings, ...).
+# This machine's user folder and computer name are always checked. Example:
+PRIVATE_PATTERNS = 'gateway[.]example[.]org|my-proxy-host'

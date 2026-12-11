@@ -2,3 +2,7 @@
 config.local
 tidy/logs/
 tidy/.fwd/
+.venv/
+config.local.toml
+__pycache__/
+.pytest_cache/

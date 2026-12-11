@@ -1,0 +1,40 @@
+# The git hooks of the coresoftware clone, run by pre-commit (installed from requirements-hooks.txt into .venv).
+# Install, in ../coresoftware:
+#   ../coresoftware-devtools/.venv/Scripts/pre-commit install -c ../coresoftware-devtools/.pre-commit-config.yaml -t pre-commit -t commit-msg
+# Every hook is local: installing them downloads nothing. Entries are relative to the root of the repo being
+# committed, so coresoftware-devtools must sit beside coresoftware (and its worktrees). See docs/how-it-works/hooks.md.
+# Skip one hook once: SKIP=<id> git commit ...   Skip all once: git commit --no-verify
+# A hook without "stages" runs only before the commit (pre-commit's default is every stage, so each ran twice).
+default_stages: [pre-commit]
+repos:
+  - repo: local
+    hooks:
+      - id: no-cr
+        name: no CR characters (line endings must be LF)
+        language: pygrep
+        entry: '\r'
+        types: [text]
+      - id: final-newline
+        name: text files end with a newline
+        language: pygrep
+        entry: '\A\Z|\n\Z'
+        args: [--multiline, --negate]
+        types: [text]
+      - id: project-rules
+        name: project rules R1-R3 (KFParticle) and R5 (private names) on added lines
+        language: unsupported
+        entry: python ../coresoftware-devtools/hooks/rules.py
+        pass_filenames: false
+        always_run: true
+      - id: clang-format-warn
+        name: clang-format on changed lines (warning only)
+        language: unsupported
+        entry: python ../coresoftware-devtools/hooks/clang_format_warn.py
+        pass_filenames: false
+        always_run: true
+        verbose: true
+      - id: no-pr-refs
+        name: no PR or issue references in the message (GitHub links them permanently; write "PR 4554" or the title)
+        language: pygrep
+        entry: '^(?!#).*?(?:(?:^|[^&A-Za-z0-9_/])#[0-9]+\b|github\.com/\S+/(?:pull|issues)/[0-9]+|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+|\bGH-[0-9]+)'
+        stages: [commit-msg]

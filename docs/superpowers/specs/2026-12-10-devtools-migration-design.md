@@ -122,23 +122,22 @@ tests/                      pytest; slow tests marked @pytest.mark.slow
   and from the dev-tools worktree alike, because the two folders sit side by side. The folder names and the
   side-by-side layout are therefore part of the contract. Unverified: that the working folder is the repo root in
   a worktree too. Check: a hook that prints its working folder, one commit in each repo.
-- **First step of Part 1: try the stash.** pre-commit stashes unstaged changes while the hooks run. Unverified:
-  that this round-trips unstaged CRLF files cleanly under `autocrlf=true`. Check: in a scratch clone, commit with an
-  unstaged CRLF edit and diff the file afterwards. If it fails, the hooks stay plain Python under `core.hooksPath`
-  (the rules are the same either way) and this part is re-decided with Brent.
 - **Hooks.** All are `repo: local`. Behaviour is the same as today's bash hooks, which are the reference:
 
 | id | stage | type | behaviour |
 |---|---|---|---|
-| `staged-text` | commit | Python, reads the **index** (`git show :file`) | refuse a CR in the staged content, or a text file without a final newline |
+| `no-cr` | commit | `pygrep` on text files | refuse a CR |
+| `final-newline` | commit | `pygrep --multiline --negate` | refuse a text file without a final newline |
 | `project-rules` | commit | Python, `pass_filenames: false`, `always_run: true` | R1–R3 (KFParticle_sPHENIX: return codes, no DONOTREGISTERSUBSYSTEM in InitRun, no exit/abort) and R5 (private names) on the **added lines** of `git diff --cached`. R1–R3 need the enclosing function, taken from `--function-context` as today. |
 | `clang-format-warn` | commit | Python | warn only (exit 0, `verbose: true`) when clang-format would change a changed line |
-| `no-pr-refs` | commit-msg | Python | refuse `#123`, `owner/repo#123`, `GH-123`, GitHub pull or issue links |
+| `no-pr-refs` | commit-msg | pygrep | refuse `#123`, `owner/repo#123`, `GH-123`, GitHub pull or issue links |
 | `tidy-changed` | pre-push | Python calling WSL | as today's pre-push: clang-tidy on files changed against `upstream/master`. Refuses a compile error or a CI-level warning on a changed line; reports older warnings and the stricter checks; skips (and says why) when the pushed commit isn't HEAD or the files have uncommitted edits. |
 
-- **Why not `pygrep` for line endings** (Claude's call, from the builder check). `pygrep` reads the working tree. Git for
-  Windows has `core.autocrlf=true`, so working-tree files are CRLF while the index is LF. A `pygrep` CR check would
-  refuse every C++ file. The check has to read the staged blob, as today's hook does.
+- **Line endings: working tree = index** (Brent, 2026-12-10, done). The clone had `core.autocrlf=true` from Git for
+  Windows' system config, so the working tree was CRLF while git stored LF. `pygrep` and the pre-commit stash
+  read the working tree, and every tool saw CRs that are never committed. Now `core.autocrlf=false` is set
+  in this clone's own config (shared by its worktrees), and every worktree was rewritten: disk matches git, so
+  the standard `pygrep` hooks work. The 4 files that are CRLF in upstream's own history stay CRLF, as before.
 - **Known behaviour change.** pre-commit stashes unstaged changes while hooks run, then restores them. The current
   hooks never touch the working tree. This is accepted, as standard pre-commit behaviour.
 - **Merge commits.** On a merge commit, R5 and R1–R3 see master's added lines too, as today. Keeping the private

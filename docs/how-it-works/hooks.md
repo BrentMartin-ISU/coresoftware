@@ -1,0 +1,105 @@
+# How the git hooks work
+
+A git hook is a program git runs at a fixed moment: before it records a commit, after you write the message, and
+before it pushes. If the program exits non-zero, git stops. We no longer write those programs by hand. The
+[pre-commit](https://pre-commit.com) framework writes a small launcher into `.git/hooks/`, and the launcher reads
+`.pre-commit-config.yaml` in this repo to learn what to run.
+
+## What runs when
+
+| Moment | Hook id | What it does | Refuses? |
+|---|---|---|---|
+| `git commit`, before the message | `no-cr` | finds CR characters in staged text files | yes |
+| | `final-newline` | finds staged text files that don't end with a newline | yes |
+| | `project-rules` | R1–R3 (KFParticle) and R5 (private names) on **added** lines | yes |
+| | `clang-format-warn` | shows what clang-format would change on the changed lines; silent while finishing a merge (upstream's format is not ours to fix) | no, warns only |
+| after the message is written | `no-pr-refs` | finds `#123`, `owner/repo#123`, `GH-123`, pull/issue links | yes |
+| `git push` | `pre-push` (old bash hook) | clang-tidy on changed lines, in WSL | yes |
+
+The push check is still the old bash script, run by a three-line shim in `.git/hooks/pre-push`. Part 2 replaces it.
+
+## Where each rule lives
+
+- `no-cr`, `final-newline`, `no-pr-refs`: in `.pre-commit-config.yaml` itself, as regular expressions
+  (`language: pygrep`, pre-commit's built-in grep). There is no script behind them.
+- R1, R2, R3, R5: `hooks/rules.py`. It reads `git diff --cached` and checks only the `+` lines, so existing code never
+  blocks a commit. Line comments are ignored by R1–R3.
+- R5's private names come from `config.local.toml` (`PRIVATE_PATTERNS`, ignored by git) plus this machine's user and
+  computer name, read at run time. The committed files contain none of them.
+- clang-format: `hooks/clang_format_warn.py`, which calls `git-clang-format --staged` from `.venv`. The version is
+  pinned (20.1.8, the same LLVM as the sPHENIX stack) in `requirements-hooks.txt`.
+- Tests: `tests/` (pytest). `tests/test_precommit_e2e.py` makes a throwaway repository, installs the hooks and
+  commits into it, so it tests the hooks the way git runs them.
+
+## Why the paths are relative
+
+Each hook's `entry` is `python ../coresoftware-devtools/hooks/...`. Git runs hooks from the top of the worktree being
+committed, and every worktree (`coresoftware`, `coresoftware-devtools`, `coresoftware-eventeval`) sits beside
+`coresoftware-devtools`. So the same path works from all three and from any machine with the same layout, and no user
+name ends up in a committed file.
+
+pre-commit also stored the config path relative in the launcher (`--config=..\coresoftware-devtools\...`). Same rule:
+the worktrees must stay siblings of `coresoftware-devtools`. A worktree made somewhere else gets "config not found".
+
+## Skipping
+
+- One hook, once: `SKIP=clang-format-warn git commit ...` (comma-separated ids for several).
+- Everything, once: `git commit --no-verify` (also `git push --no-verify`).
+- In VS Code: the commit button's menu has "Commit (No Verify)".
+
+## Adding a rule
+
+- A plain "this text must never appear" rule: add a `pygrep` hook to `.pre-commit-config.yaml`. Copy `no-cr`.
+- A rule that needs the diff, such as "only on added lines" or "only in this package": add a function to
+  `hooks/rules.py` next to `kfp_rule_hits`, and call it from `main`.
+- Either way, add a test first: a case in `tests/test_rules.py`, or one in `tests/test_precommit_e2e.py` if it is a
+  `pygrep` hook. Watch it fail, then add the rule.
+- Run the tests with `.venv/Scripts/python -m pytest -q` (about 80 s; the end-to-end ones are most of it).
+- A new hook runs only before the commit unless it says `stages:` (the config's `default_stages`). Without that line,
+  pre-commit runs every hook at every stage, so each ran twice per commit.
+
+## Line endings
+
+The clone has `core.autocrlf=false`, so files on disk are byte-for-byte what is in git: LF. This matters because
+`pygrep` reads the file on disk, not git's copy. Before the switch, files on disk were CRLF and `no-cr` would have
+refused every commit.
+
+If a Windows tool keeps writing CRLF, `no-cr` refuses the commit and names the file. If that becomes a nuisance, an
+autoconverter (a hook that rewrites CRLF to LF and asks you to re-stage) can be added.
+
+## Installing on a fresh clone
+
+Run in `coresoftware-devtools`:
+
+```
+py -3.12 -m venv .venv
+.venv/Scripts/python -m pip install --require-hashes -r requirements-hooks.txt
+copy config.example.toml config.local.toml      # then fill it in
+```
+
+Then, in `coresoftware`:
+
+```
+git config --unset core.hooksPath               # pre-commit refuses to install while it is set
+../coresoftware-devtools/.venv/Scripts/pre-commit install -c ../coresoftware-devtools/.pre-commit-config.yaml -t pre-commit -t commit-msg
+```
+
+Until Part 2, also write `.git/hooks/pre-push`:
+
+```
+#!/bin/sh
+exec bash ../coresoftware-devtools/hooks/pre-push "$@"
+```
+
+## Rollback to the old bash hooks
+
+In `coresoftware`, in Git Bash:
+
+```
+../coresoftware-devtools/.venv/Scripts/pre-commit uninstall -t pre-commit -t commit-msg
+rm .git/hooks/pre-push
+git -C ../coresoftware-devtools checkout d5bc03bf5 -- hooks/pre-commit hooks/commit-msg hooks/tests/test_rules.sh
+git config core.hooksPath C:/Users/<you>/coresoftware-devtools/hooks
+```
+
+`d5bc03bf5` is the last dev-tools commit with the old scripts.

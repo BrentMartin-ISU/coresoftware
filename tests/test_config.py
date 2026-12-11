@@ -1,0 +1,30 @@
+"""devtools_config.load_config: the private settings, from config.local.toml (git-ignored)."""
+import pytest
+
+from devtools_config import load_config
+
+DEFAULTS = {"LLVM_BIN": "", "WSL_DISTRO": "", "SPHENIX_RELEASE": "", "PRIVATE_PATTERNS": ""}
+
+
+def test_missing_file_gives_defaults(tmp_path):
+    assert load_config(tmp_path / "none.toml") == DEFAULTS
+
+
+def test_values_read(tmp_path):
+    f = tmp_path / "c.toml"
+    f.write_text("PRIVATE_PATTERNS = 'a[.]b'\n")
+    assert load_config(f)["PRIVATE_PATTERNS"] == "a[.]b"
+
+
+def test_unknown_key_refused(tmp_path):
+    f = tmp_path / "c.toml"
+    f.write_text('FOO = "x"\n')
+    with pytest.raises(ValueError, match="unknown key"):
+        load_config(f)
+
+
+def test_env_override(tmp_path, monkeypatch):
+    f = tmp_path / "other.toml"
+    f.write_text('WSL_DISTRO = "Other"\n')
+    monkeypatch.setenv("DEVTOOLS_CONFIG", str(f))
+    assert load_config()["WSL_DISTRO"] == "Other"
