@@ -4,7 +4,6 @@
 TERM, INT and HUP become SystemExit(143 / 130 / 129), the exit codes a shell gives, so the cleanup runs as the
 exception unwinds. kill -9 cannot be caught: its scopes live on, and the next check sweeps them.
 """
-import shutil
 import signal
 from typing import Callable
 
@@ -17,6 +16,8 @@ RAM_PREFIXES = ("src-", "macros-", "ctmp-", "build-")
 
 
 def _exit_on(signum, _frame):
+    for sig in EXIT:  # from the first signal on, a second one must not cut the cleanup short
+        signal.signal(sig, signal.SIG_IGN)
     raise SystemExit(EXIT[signum])
 
 
@@ -34,7 +35,10 @@ def remove_ram_folders() -> None:
     for entry in config.SHM.iterdir():
         if (entry.name in RAM_NAMES or entry.name.startswith(RAM_PREFIXES)) and entry.is_dir() \
                 and not entry.is_symlink():
-            shutil.rmtree(entry, ignore_errors=True)
+            try:
+                jobs.remove_tree(entry)
+            except OSError:
+                pass
 
 
 def guarded(body: Callable[[], int], lock: Lock | None = None) -> int:

@@ -44,3 +44,10 @@ def test_not_inherited_by_children(tmp_path):
     finally:
         child.kill()
         child.wait(timeout=10)
+
+
+def test_default_path_read_at_call_time(tmp_path, monkeypatch):
+    """Tests point config.OLD_LOCK elsewhere; a default bound at import would still take the real lock."""
+    monkeypatch.setattr("kfpcheck.config.OLD_LOCK", tmp_path / "x.lock")
+    with Lock() as lock:
+        assert lock.path == tmp_path / "x.lock"

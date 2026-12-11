@@ -116,9 +116,24 @@ def shmdir(rel: str) -> Path:
         if path.is_symlink():
             raise ValueError(f"refused: {path} is a symlink")
     if path.exists():
-        shutil.rmtree(path)
+        remove_tree(path)
     path.mkdir(parents=True)
     return path
+
+
+def remove_tree(path: Path) -> None:
+    """Removes a real folder and everything in it, including folders a job made unreadable (chmod 000): each
+    folder is made the user's again (u+rwx) before it is entered. Never follows a link."""
+    path = Path(path)
+    if path.is_symlink() or not path.is_dir():
+        raise ValueError(f"not a real folder: {path}")
+    os.chmod(path, 0o700)
+    for top, dirs, _ in os.walk(path):  # top-down: a folder is opened after its parent's turn
+        for d in dirs:
+            p = os.path.join(top, d)
+            if not os.path.islink(p):
+                os.chmod(p, 0o700)
+    shutil.rmtree(path)
 
 
 def _roots() -> list[str]:
@@ -220,7 +235,11 @@ class CpuMonitor(threading.Thread):
 def _unsafe_entries(out: Path) -> list[str]:
     """Entries the job left that are not a regular file or a real folder (symlinks, pipes, devices)."""
     bad = []
-    for top, dirs, files in os.walk(out):  # does not follow symlinks
+
+    def unreadable(err: OSError) -> None:  # a folder the walk cannot open could hide anything
+        bad.append(str(err.filename))
+
+    for top, dirs, files in os.walk(out, onerror=unreadable):  # does not follow symlinks
         for name in dirs + files:
             mode = os.lstat(os.path.join(top, name)).st_mode
             if not (stat.S_ISREG(mode) or stat.S_ISDIR(mode)):
@@ -298,8 +317,11 @@ def run_side(name: str, prefix: Path, nevents: int, conditions: Path, *, macros:
         if monitor is not None:
             monitor.stop()
             monitor.join(timeout=10)
-        shutil.rmtree(ctmp, ignore_errors=True)
-        shutil.rmtree(ref, ignore_errors=True)
+        for folder in (ctmp, ref):
+            try:
+                remove_tree(folder)
+            except (OSError, ValueError):
+                pass
     # the job could write its output folder: before the host reads or writes there, nothing in it may be a
     # symlink, pipe or device, and job.log is the host's (the container is gone by now)
     with (host / "job.log").open("a") as log:

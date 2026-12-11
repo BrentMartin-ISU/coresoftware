@@ -15,8 +15,8 @@ class Busy(Exception):
 
 
 class Lock:
-    def __init__(self, path: Path = config.OLD_LOCK):
-        self.path = Path(path)
+    def __init__(self, path: Path | None = None):
+        self.path = Path(path) if path is not None else config.OLD_LOCK  # read now, so tests can point it away
         self.fd: int | None = None
 
     @property

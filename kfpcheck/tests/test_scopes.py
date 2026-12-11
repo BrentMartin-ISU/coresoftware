@@ -126,3 +126,19 @@ def test_container_argv_shape(areas):
         jobs.container_argv([("ro", Path("/etc"))], ctmp, a / "s.sh", [])
     with pytest.raises(ValueError):
         jobs.container_argv([], work, a / "s.sh", [])  # the container's /tmp must be a ctmp- folder in the RAM area
+
+
+def test_unreadable_folder_is_unsafe_and_removable(areas, tmp_path):
+    """A job can chmod 000 a folder in its output: the check must see it as unsafe, and still clear it."""
+    _, shm = areas
+    out = jobs.shmdir("run/j")
+    hidden = out / "d"
+    hidden.mkdir()
+    (hidden / "link").symlink_to(tmp_path)
+    hidden.chmod(0)
+    try:
+        assert jobs._unsafe_entries(out) != []
+        assert jobs.shmdir("run/j") == out and not any(out.iterdir())
+    finally:
+        if hidden.exists():
+            hidden.chmod(0o700)

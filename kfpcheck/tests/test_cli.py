@@ -1,11 +1,26 @@
 """kfpcheck check: arguments and preflight, with the old harness's messages."""
+import shutil
 import subprocess
 import sys
+import tempfile
+from pathlib import Path
 
 import pytest
 
 from kfpcheck import cli, config, jobs
 from kfpcheck.tests.test_lock import ROOT, TRY_LOCK
+
+
+@pytest.fixture(autouse=True)
+def private_paths(tmp_path, monkeypatch):
+    """The real work folder, RAM area and lock are never touched: a check may be running, and run folders hold
+    real logs that preflight would prune."""
+    work = Path(tempfile.mkdtemp(prefix="kfpcheck-test-", dir=Path.home()))  # on disk: /tmp is RAM, too small
+    monkeypatch.setattr(config, "WORK", work)  # for the free-space check
+    monkeypatch.setattr(config, "SHM", tmp_path / "shm")
+    monkeypatch.setattr(config, "OLD_LOCK", tmp_path / "check.lock")
+    yield
+    shutil.rmtree(work)
 
 
 @pytest.mark.parametrize("argv, line", [
