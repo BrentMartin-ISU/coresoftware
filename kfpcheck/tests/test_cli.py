@@ -1,0 +1,51 @@
+"""kfpcheck check: arguments and preflight, with the old harness's messages."""
+import subprocess
+import sys
+
+import pytest
+
+from kfpcheck import cli, config, jobs
+from kfpcheck.tests.test_lock import ROOT, TRY_LOCK
+
+
+@pytest.mark.parametrize("argv, line", [
+    (["check", "--events"], "FAIL args: --events needs a positive whole number"),
+    (["check", "--events", "0"], "FAIL args: --events needs a positive whole number"),
+    (["check", "--events", "1e3"], "FAIL args: --events needs a positive whole number"),
+    (["check", "--base", "abc"], "FAIL args: --base needs a commit sha (7-40 hex digits)"),
+    (["check", "--base", "g" * 7], "FAIL args: --base needs a commit sha (7-40 hex digits)"),
+    (["check", "--offline", "--refresh"], "FAIL args: --offline and --refresh exclude each other"),
+    (["check", "--memcheck"], "FAIL args: unknown argument (use --events N, --offline, --refresh, --no-scenarios, --base SHA)"),
+    ([], "FAIL args: unknown command (use: check)"),
+])
+def test_args(argv, line, capsys):
+    assert cli.main(argv) == 1
+    assert capsys.readouterr().out.splitlines() == [line]
+
+
+def test_lock_busy(capsys):
+    jobs.shm_ok()
+    (config.SHM / "run").mkdir(exist_ok=True)
+    marker = config.SHM / "run" / "marker"
+    marker.write_text("x")
+    holder = subprocess.Popen([sys.executable, "-c", TRY_LOCK + "\nimport time; print('held', flush=True); time.sleep(30)",
+                               str(config.OLD_LOCK)], cwd=ROOT, stdout=subprocess.PIPE, text=True)
+    try:
+        assert holder.stdout.readline().strip() == "held"
+        assert cli.main(["check", "--events", "5"]) == 1
+        assert capsys.readouterr().out.splitlines()[-1] == "FAIL preflight: another check is running"
+        assert marker.read_text() == "x"
+    finally:
+        holder.kill()
+        holder.wait(timeout=10)
+        marker.unlink()
+
+
+def test_preflight_then_not_ported(capsys):
+    assert cli.main(["check", "--events", "5"]) == 1
+    out = capsys.readouterr().out.splitlines()
+    assert out[0].startswith("preflight: ok, ") and "free, logs in " in out[0], out
+    assert out[-1] == "FAIL not ported: the stages after preflight come in plan 3b"
+    runs = sorted((config.WORK / "runs").iterdir())
+    assert out[0].endswith(str(runs[-1])) and len(runs) <= 10
+    assert not (config.SHM / "stage").exists()
