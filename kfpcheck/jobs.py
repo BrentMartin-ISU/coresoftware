@@ -8,7 +8,11 @@ config.SHM and config.WORK are read at call time, so tests can point them elsewh
 import os
 import re
 import shutil
+import stat
 import subprocess
+import tempfile
+import threading
+import time
 from pathlib import Path
 
 from kfpcheck import config
@@ -37,8 +41,9 @@ def _stop(pattern: str) -> None:
 
 
 def scoped(name: str, seconds: int, argv: list[str], *, mem_max: str | None = None, kill_after: int = 15,
-           stdout=None) -> int:
-    """Runs argv in scope kfpcheck-<pid>-NAME under `timeout`. Returns its exit code, 124 when it timed out."""
+           stdout=None, env: dict | None = None, on_start=None) -> int:
+    """Runs argv in scope kfpcheck-<pid>-NAME under `timeout`. Returns its exit code, 124 when it timed out.
+    ON_START(pid), if given, is called once the scope's process exists (the load monitor of a job)."""
     if not valid_name(name):
         raise ValueError(f"bad scope name {name!r}")
     if type(seconds) is not int or seconds <= 0:
@@ -49,8 +54,10 @@ def scoped(name: str, seconds: int, argv: list[str], *, mem_max: str | None = No
     cmd = ["systemd-run", "--user", "--scope", f"--unit={u}", "-q", *limits,
            "timeout", f"--kill-after={kill_after}", str(seconds), *argv]
     try:
-        p = subprocess.Popen(cmd, start_new_session=True, stdout=stdout,
+        p = subprocess.Popen(cmd, start_new_session=True, stdout=stdout, env=env,
                              stderr=subprocess.STDOUT if stdout is not None else None)
+        if on_start is not None:
+            on_start(p.pid)
         return p.wait()
     finally:
         _stop(f"{u}.scope")
@@ -150,3 +157,172 @@ def container_argv(binds: list[tuple[str, Path]], ctmp: Path, script: Path, args
         flags += ["-B", f"{real}:{path}:{mode}"]
     return ["apptainer", "exec", "--no-home", "--no-mount", "tmp,cwd", "--pwd", "/tmp", "-B", "/cvmfs",
             "-B", f"{ctmp}:/tmp", *flags, str(config.SIF), "bash", str(script), *map(str, args)]
+
+
+# ---- one job of one side ----
+
+MEM = re.compile(r"[1-9][0-9]*[KMG]")
+JOB_SCRIPT = config.PACKAGE / "container" / "run_job.sh"
+
+
+def job_timeout(nevents: int) -> int:
+    """3 x the measured cost (about 100 s start-up + 0.4 s/event), at least 600 s."""
+    return max(600, 3 * (100 + 4 * nevents // 10))
+
+
+def _busy_ticks() -> int:
+    with open("/proc/stat") as f:
+        v = f.readline().split()
+    return sum(int(v[i]) for i in (1, 2, 3, 6, 7, 8))  # user nice system irq softirq steal
+
+
+def _job_usec(pid: int) -> int | None:
+    try:
+        group = Path(f"/proc/{pid}/cgroup").read_text().strip().split(":", 2)[2]
+        for line in Path(f"/sys/fs/cgroup{group}/cpu.stat").read_text().splitlines():
+            if line.startswith("usage_usec "):
+                return int(line.split()[1])
+    except (OSError, IndexError, ValueError):
+        pass
+    return None
+
+
+class CpuMonitor(threading.Thread):
+    """Every INTERVAL s while PID lives (at most MAX_SAMPLES times): machine-wide busy cores and the cores used
+    by PID's cgroup, one row "t,machine_busy_cores,job_cores". Load inside WSL only (not Windows programs)."""
+
+    def __init__(self, pid: int, csv: Path, max_samples: int, interval: float = 5.0):
+        super().__init__(daemon=True)
+        self.pid, self.csv, self.max_samples, self.interval = pid, Path(csv), max_samples, interval
+        self._halt = threading.Event()
+
+    def stop(self) -> None:
+        self._halt.set()
+
+    def run(self) -> None:
+        hz = os.sysconf("SC_CLK_TCK")
+        with self.csv.open("w") as f:
+            f.write("t,machine_busy_cores,job_cores\n")
+            t0, b0, j0 = time.time(), _busy_ticks(), _job_usec(self.pid)
+            for _ in range(self.max_samples):
+                if self._halt.wait(self.interval) or not _alive(self.pid):
+                    break
+                t1, b1, j1 = time.time(), _busy_ticks(), _job_usec(self.pid)
+                if j1 is None:
+                    break
+                if j0 is not None and j1 >= j0:  # a job that just moved into its scope restarts its counter
+                    dt = t1 - t0
+                    f.write(f"{t1:.1f},{(b1 - b0) / hz / dt:.2f},{(j1 - j0) / 1e6 / dt:.2f}\n")
+                    f.flush()
+                t0, b0, j0 = t1, b1, j1
+
+
+def _unsafe_entries(out: Path) -> list[str]:
+    """Entries the job left that are not a regular file or a real folder (symlinks, pipes, devices)."""
+    bad = []
+    for top, dirs, files in os.walk(out):  # does not follow symlinks
+        for name in dirs + files:
+            mode = os.lstat(os.path.join(top, name)).st_mode
+            if not (stat.S_ISREG(mode) or stat.S_ISDIR(mode)):
+                bad.append(os.path.join(top, name))
+    return bad
+
+
+def _perf_finish(out: Path, host: Path) -> None:
+    """Adds to OUT/perf.txt the KFParticle modules' time and the ROOT process's peak memory (both printed by the
+    macro) and the average machine load not used by the job (the monitor's samples)."""
+    perf = out / "perf.txt"
+    if not perf.is_file():
+        return
+    log = (host / "job.log").read_text(errors="replace")
+    lines = []
+    ms = re.findall(r"^KFPCHECK_KFP_MS ([0-9.e+-]+)$", log, re.M)
+    if ms:
+        try:
+            lines.append(f"kfp_s={float(ms[-1]) / 1000:.3f}")
+        except ValueError:
+            pass
+    kb = re.findall(r"^KFPCHECK_MAXRSS\s*([0-9]+) kB$", log, re.M)
+    if kb:
+        lines.append(f"mem_peak_bytes={int(kb[-1]) * 1024}")
+    other = []
+    try:
+        with (host / "cpu_monitor.csv").open() as f:
+            for row in list(f)[1:]:
+                _, busy, job = row.strip().split(",")
+                other.append(max(0.0, float(busy) - float(job)))
+    except (OSError, ValueError):
+        pass
+    lines.append(f"other_load={sum(other) / len(other) if other else 0:.2f}")
+    with perf.open("a") as f:
+        f.write("".join(line + "\n" for line in lines))
+
+
+def run_side(name: str, prefix: Path, nevents: int, conditions: Path, *, macros: Path, mem_max: str = "3200M",
+             timeout: int | None = None) -> int:
+    """Runs the reference macro on NEVENTS events of the DST with the KFParticle build in PREFIX, in the container,
+    in scope kfpcheck-<pid>-NAME (memory cap, no swap, time limit). Output in SHM/run/NAME, host files (log, load
+    samples) in SHM/host/NAME. Returns 0 ok, 124 timed out, 3 unsafe output, otherwise the job's exit."""
+    if not valid_name(name) or type(nevents) is not int or nevents <= 0 or not MEM.fullmatch(mem_max):
+        raise ValueError("bad job arguments")
+    if timeout is not None and (type(timeout) is not int or timeout <= 0):
+        raise ValueError(f"bad timeout {timeout!r}")
+    cfg = config.load()
+    config.require(cfg, "dst", "kappa_csv")
+    if cfg.kappa_csv.parent != cfg.dst.parent:
+        raise ValueError("KFPCHECK_KAPPA_CSV must be in the DST's folder (the only input folder the job sees)")
+    prefix, conditions = Path(prefix), Path(conditions)
+    out, host, ref = shmdir(f"run/{name}"), shmdir(f"host/{name}"), shmdir(f"macros-{name}")
+    for macro in Path(macros).glob("*.C"):
+        shutil.copy(macro, ref)
+    seconds = timeout or job_timeout(nevents)
+    # the container's /tmp: made here and removed here by its exact path, also when the job is killed
+    ctmp = Path(tempfile.mkdtemp(prefix="ctmp-", dir=config.SHM))
+    monitor = None
+
+    def start_monitor(pid: int) -> None:
+        nonlocal monitor
+        monitor = CpuMonitor(pid, host / "cpu_monitor.csv", seconds // 5 + 12)
+        monitor.start()
+
+    try:
+        argv = container_argv(
+            [("ro", cfg.dst.parent), ("ro", ref), ("ro", JOB_SCRIPT.parent), ("ro", conditions.parent),
+             ("ro", prefix), ("rw", out)],
+            ctmp, JOB_SCRIPT, [config.SETUP, cfg.release, prefix, ref, nevents, cfg.dst, out])
+        env = {**os.environ, "KFPCHECK_KAPPA_CSV": str(cfg.kappa_csv), "KFPCHECK_CONDITIONS": str(conditions)}
+        with (host / "job.log").open("w") as log:
+            rc = scoped(name, seconds, argv, mem_max=mem_max, kill_after=30, stdout=log, env=env,
+                        on_start=start_monitor)
+    finally:
+        if monitor is not None:
+            monitor.stop()
+            monitor.join(timeout=10)
+        shutil.rmtree(ctmp, ignore_errors=True)
+        shutil.rmtree(ref, ignore_errors=True)
+    # the job could write its output folder: before the host reads or writes there, nothing in it may be a
+    # symlink, pipe or device, and job.log is the host's (the container is gone by now)
+    with (host / "job.log").open("a") as log:
+        unsafe = _unsafe_entries(out)
+        if unsafe:
+            log.write(f"KFPCHECK_UNSAFE_OUTPUT: {' '.join(unsafe[:3])}\n")
+            rc = 3
+        elif os.path.lexists(out / "job.log"):
+            log.write("KFPCHECK_UNSAFE_OUTPUT: job wrote job.log\n")
+            rc = 3
+        log.write(f"KFPCHECK_JOB_EXIT {rc}\n")
+    if rc != 3:
+        shutil.copyfile(host / "job.log", out / "job.log")
+        _perf_finish(out, host)
+    return rc
+
+
+def no_leftovers() -> bool:
+    """No kfpcheck scope is active, activating or deactivating (waits up to 5 s for one that is stopping)."""
+    for _ in range(5):
+        listed = _systemctl("list-units", "--plain", "--no-legend", "--state=active,activating,deactivating",
+                            "kfpcheck-*").stdout
+        if not listed.strip():
+            return True
+        time.sleep(1)
+    return False
