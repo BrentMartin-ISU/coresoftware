@@ -38,3 +38,11 @@ repos:
         language: pygrep
         entry: '^(?!#).*?(?:(?:^|[^&A-Za-z0-9_/])#[0-9]+\b|github\.com/\S+/(?:pull|issues)/[0-9]+|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+|\bGH-[0-9]+)'
         stages: [commit-msg]
+      - id: tidy-changed
+        name: clang-tidy on the lines this branch changed (WSL, the CI job's flags)
+        language: unsupported
+        entry: python ../coresoftware-devtools/hooks/pre_push.py
+        pass_filenames: false
+        always_run: true
+        verbose: true
+        stages: [pre-push]

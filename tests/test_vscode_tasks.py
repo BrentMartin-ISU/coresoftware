@@ -1,0 +1,30 @@
+"""vscode/tasks.json: the template copied into coresoftware/.vscode/ (public, so relative paths only)."""
+import json
+import re
+from pathlib import Path
+
+TEMPLATE = Path(__file__).resolve().parent.parent / "vscode" / "tasks.json"
+LABELS = ["KFP check", "KFP check, quick", "KFP check, refresh conditions", "clang-tidy KFP", "dev-tools tests, fast"]
+
+
+def tasks() -> dict:
+    return {t["label"]: t for t in json.loads(TEMPLATE.read_text(encoding="utf-8"))["tasks"]}
+
+
+def test_template_is_json_with_the_five_labels():
+    assert list(tasks()) == LABELS
+
+
+def test_relative_paths_only():
+    text = TEMPLATE.read_text(encoding="utf-8")
+    assert not re.search(r"[A-Za-z]:[\\/]|Users|/home/", text)
+
+
+def test_tidy_task_has_matcher():
+    matcher = tasks()["clang-tidy KFP"]["problemMatcher"]
+    assert matcher["base"] == "$gcc" and matcher["fileLocation"] == ["relative", "${workspaceFolder}"]
+
+
+def test_quick_and_refresh_options():
+    assert "-Events 50 -NoScenarios" in tasks()["KFP check, quick"]["command"]
+    assert "-Refresh" in tasks()["KFP check, refresh conditions"]["command"]

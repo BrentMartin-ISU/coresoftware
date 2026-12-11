@@ -1,0 +1,54 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "KFP check",
+      "detail": "the old harness (Claude outputs/kfp_check) until Part 3; options e.g. -Events 500 -Base 1a2b3c4, empty = full check",
+      "type": "shell",
+      "command": "& '${workspaceFolder}/Claude outputs/kfp_check/check.ps1' ${input:checkOptions}",
+      "options": { "shell": { "executable": "powershell.exe", "args": ["-NoProfile", "-Command"] } },
+      "problemMatcher": []
+    },
+    {
+      "label": "KFP check, quick",
+      "detail": "50 events, no scenarios (performance grades flake on short runs)",
+      "type": "shell",
+      "command": "& '${workspaceFolder}/Claude outputs/kfp_check/check.ps1' -Events 50 -NoScenarios",
+      "options": { "shell": { "executable": "powershell.exe", "args": ["-NoProfile", "-Command"] } },
+      "problemMatcher": []
+    },
+    {
+      "label": "KFP check, refresh conditions",
+      "detail": "full check, conditions table rebuilt first (needs the tunnel)",
+      "type": "shell",
+      "command": "& '${workspaceFolder}/Claude outputs/kfp_check/check.ps1' -Refresh",
+      "options": { "shell": { "executable": "powershell.exe", "args": ["-NoProfile", "-Command"] } },
+      "problemMatcher": []
+    },
+    {
+      "label": "clang-tidy KFP",
+      "detail": "every KFParticle_sPHENIX .cc with the CI flags, in WSL; results in the Problems panel",
+      "type": "process",
+      "command": "wsl.exe",
+      "args": ["-d", "Ubuntu", "--cd", "${workspaceFolder}", "--", "python3", "../coresoftware-devtools/tidy/tidy.py"],
+      "problemMatcher": { "base": "$gcc", "fileLocation": ["relative", "${workspaceFolder}"] }
+    },
+    {
+      "label": "dev-tools tests, fast",
+      "detail": "pytest in coresoftware-devtools without the slow (WSL) tests",
+      "type": "process",
+      "command": "${workspaceFolder}/../coresoftware-devtools/.venv/Scripts/python.exe",
+      "args": ["-m", "pytest", "-q", "-m", "not slow"],
+      "options": { "cwd": "${workspaceFolder}/../coresoftware-devtools" },
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "checkOptions",
+      "type": "promptString",
+      "description": "check.ps1 options, e.g. -Events 500 -Base 1a2b3c4 -Offline (empty = full check)",
+      "default": ""
+    }
+  ]
+}

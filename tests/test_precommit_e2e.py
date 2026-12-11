@@ -94,6 +94,27 @@ def test_commit_message_references(layout, message, refused):
         assert "no-pr-refs" in out
 
 
+def test_pre_push_stage_e2e(layout, tmp_path, monkeypatch):
+    """A real git push through pre-commit's pre-push stage; WSL replaced by a fake tidy (see test_pre_push.py)."""
+    fake = tmp_path / "fake.py"
+    fake.write_text('import json, sys\nprint(json.dumps({"version": "", "ci_checks": ["ci-a"], "diagnostics": [{"path": '
+                    f'"{KFP}/K.cc", "line": 9, "col": 1, "level": "warning", "message": "m", "checks": ["ci-a"]}}]}}))\n')
+    monkeypatch.setenv("DEVTOOLS_TIDY_CMD", str(fake))
+    subprocess.run([str(PRE_COMMIT), "install", "-c", str(tmp_path / "coresoftware-devtools" / ".pre-commit-config.yaml"),
+                    "-t", "pre-push"], cwd=layout, check=True, capture_output=True)
+    git(layout, "init", "-q", "--bare", str(tmp_path / "remote.git"))
+    git(layout, "remote", "add", "origin", str(tmp_path / "remote.git"))
+    git(layout, "update-ref", "refs/remotes/upstream/master", "HEAD")
+    rows = (layout / KFP / "K.cc").read_text().splitlines(True)
+    (layout / KFP / "K.cc").write_text("".join(rows[:8] + ["  int m = 1;\n"] + rows[8:]), newline="\n")
+    git(layout, "commit", "-qam", "change", "--no-verify")
+    p = subprocess.run(["git", "push", "-q", "origin", "HEAD:refs/heads/x"], cwd=layout, capture_output=True,
+                       text=True, env=os.environ)
+    out = p.stdout + p.stderr
+    assert p.returncode != 0 and "push refused" in out
+    assert out.count("clang-tidy on the lines this branch changed") == 1 and "project rules" not in out
+
+
 def test_entry_paths_resolve_from_a_worktree(layout):
     git(layout, "worktree", "add", "-q", "../wt", "-b", "wt")
     wt = layout.parent / "wt"
