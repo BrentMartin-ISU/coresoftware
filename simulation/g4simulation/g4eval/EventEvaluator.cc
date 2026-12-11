@@ -60,92 +60,92 @@
 
 EventEvaluator::EventEvaluator(const std::string& name, const std::string& filename)
   : SubsysReco(name)
-  , _geometry_done(new int[20])
   , _filename(filename)
 {
-  _hits_layerID = new int[_maxNHits];
-  _hits_trueID = new int[_maxNHits];
-  _hits_x = new float[_maxNHits];
-  _hits_y = new float[_maxNHits];
-  _hits_z = new float[_maxNHits];
-  _hits_t = new float[_maxNHits];
+  _hits_layerID.resize(_maxNHits);
+  _hits_trueID.resize(_maxNHits);
+  _hits_x.resize(_maxNHits);
+  _hits_y.resize(_maxNHits);
+  _hits_z.resize(_maxNHits);
+  _hits_t.resize(_maxNHits);
 
-  _tower_HCALIN_E = new float[_maxNTowersCentral];
-  _tower_HCALIN_iEta = new int[_maxNTowersCentral];
-  _tower_HCALIN_iPhi = new int[_maxNTowersCentral];
-  _tower_HCALIN_trueID = new int[_maxNTowersCentral];
-  _cluster_HCALIN_E = new float[_maxNclustersCentral];
-  _cluster_HCALIN_Eta = new float[_maxNclustersCentral];
-  _cluster_HCALIN_Phi = new float[_maxNclustersCentral];
-  _cluster_HCALIN_NTower = new int[_maxNclustersCentral];
-  _cluster_HCALIN_trueID = new int[_maxNclustersCentral];
+  _tower_HCALIN_E.resize(_maxNTowersCentral);
+  _tower_HCALIN_iEta.resize(_maxNTowersCentral);
+  _tower_HCALIN_iPhi.resize(_maxNTowersCentral);
+  _tower_HCALIN_trueID.resize(_maxNTowersCentral);
+  _cluster_HCALIN_E.resize(_maxNclustersCentral);
+  _cluster_HCALIN_Eta.resize(_maxNclustersCentral);
+  _cluster_HCALIN_Phi.resize(_maxNclustersCentral);
+  _cluster_HCALIN_NTower.resize(_maxNclustersCentral);
+  _cluster_HCALIN_trueID.resize(_maxNclustersCentral);
 
-  _tower_HCALOUT_E = new float[_maxNTowersCentral];
-  _tower_HCALOUT_iEta = new int[_maxNTowersCentral];
-  _tower_HCALOUT_iPhi = new int[_maxNTowersCentral];
-  _tower_HCALOUT_trueID = new int[_maxNTowersCentral];
-  _cluster_HCALOUT_E = new float[_maxNclustersCentral];
-  _cluster_HCALOUT_Eta = new float[_maxNclustersCentral];
-  _cluster_HCALOUT_Phi = new float[_maxNclustersCentral];
-  _cluster_HCALOUT_NTower = new int[_maxNclustersCentral];
-  _cluster_HCALOUT_trueID = new int[_maxNclustersCentral];
+  _tower_HCALOUT_E.resize(_maxNTowersCentral);
+  _tower_HCALOUT_iEta.resize(_maxNTowersCentral);
+  _tower_HCALOUT_iPhi.resize(_maxNTowersCentral);
+  _tower_HCALOUT_trueID.resize(_maxNTowersCentral);
+  _cluster_HCALOUT_E.resize(_maxNclustersCentral);
+  _cluster_HCALOUT_Eta.resize(_maxNclustersCentral);
+  _cluster_HCALOUT_Phi.resize(_maxNclustersCentral);
+  _cluster_HCALOUT_NTower.resize(_maxNclustersCentral);
+  _cluster_HCALOUT_trueID.resize(_maxNclustersCentral);
 
-  _tower_CEMC_E = new float[_maxNTowersCentral];
-  _tower_CEMC_iEta = new int[_maxNTowersCentral];
-  _tower_CEMC_iPhi = new int[_maxNTowersCentral];
-  _tower_CEMC_trueID = new int[_maxNTowersCentral];
-  _cluster_CEMC_E = new float[_maxNclustersCentral];
-  _cluster_CEMC_Eta = new float[_maxNclustersCentral];
-  _cluster_CEMC_Phi = new float[_maxNclustersCentral];
-  _cluster_CEMC_NTower = new int[_maxNclustersCentral];
-  _cluster_CEMC_trueID = new int[_maxNclustersCentral];
+  _tower_CEMC_E.resize(_maxNTowersCentral);
+  _tower_CEMC_iEta.resize(_maxNTowersCentral);
+  _tower_CEMC_iPhi.resize(_maxNTowersCentral);
+  _tower_CEMC_trueID.resize(_maxNTowersCentral);
+  _cluster_CEMC_E.resize(_maxNclustersCentral);
+  _cluster_CEMC_Eta.resize(_maxNclustersCentral);
+  _cluster_CEMC_Phi.resize(_maxNclustersCentral);
+  _cluster_CEMC_NTower.resize(_maxNclustersCentral);
+  _cluster_CEMC_trueID.resize(_maxNclustersCentral);
 
-  _track_ID = new float[_maxNTracks];
-  _track_trueID = new float[_maxNTracks];
-  _track_px = new float[_maxNTracks];
-  _track_py = new float[_maxNTracks];
-  _track_pz = new float[_maxNTracks];
-  _track_dca = new float[_maxNTracks];
-  _track_dca_2d = new float[_maxNTracks];
-  _track_source = new unsigned short[_maxNTracks];
-  _track_ProjTrackID = new float[_maxNProjections];
-  _track_ProjLayer = new int[_maxNProjections];
-  _track_TLP_x = new float[_maxNProjections];
-  _track_TLP_y = new float[_maxNProjections];
-  _track_TLP_z = new float[_maxNProjections];
-  _track_TLP_t = new float[_maxNProjections];
-  _track_TLP_true_x = new float[_maxNProjections];
-  _track_TLP_true_y = new float[_maxNProjections];
-  _track_TLP_true_z = new float[_maxNProjections];
-  _track_TLP_true_t = new float[_maxNProjections];
+  _track_ID.resize(_maxNTracks);
+  _track_trueID.resize(_maxNTracks);
+  _track_px.resize(_maxNTracks);
+  _track_py.resize(_maxNTracks);
+  _track_pz.resize(_maxNTracks);
+  _track_dca.resize(_maxNTracks);
+  _track_dca_2d.resize(_maxNTracks);
+  _track_source.resize(_maxNTracks);
+  _track_ProjTrackID.resize(_maxNProjections);
+  _track_ProjLayer.resize(_maxNProjections);
+  _track_TLP_x.resize(_maxNProjections);
+  _track_TLP_y.resize(_maxNProjections);
+  _track_TLP_z.resize(_maxNProjections);
+  _track_TLP_t.resize(_maxNProjections);
+  _track_TLP_true_x.resize(_maxNProjections);
+  _track_TLP_true_y.resize(_maxNProjections);
+  _track_TLP_true_z.resize(_maxNProjections);
+  _track_TLP_true_t.resize(_maxNProjections);
 
-  _mcpart_ID = new int[_maxNMCPart];
-  _mcpart_ID_parent = new int[_maxNMCPart];
-  _mcpart_PDG = new int[_maxNMCPart];
-  _mcpart_E = new float[_maxNMCPart];
-  _mcpart_px = new float[_maxNMCPart];
-  _mcpart_py = new float[_maxNMCPart];
-  _mcpart_pz = new float[_maxNMCPart];
-  _mcpart_BCID = new int[_maxNMCPart];
+  _mcpart_ID.resize(_maxNMCPart);
+  _mcpart_ID_parent.resize(_maxNMCPart);
+  _mcpart_PDG.resize(_maxNMCPart);
+  _mcpart_E.resize(_maxNMCPart);
+  _mcpart_px.resize(_maxNMCPart);
+  _mcpart_py.resize(_maxNMCPart);
+  _mcpart_pz.resize(_maxNMCPart);
+  _mcpart_BCID.resize(_maxNMCPart);
 
-  _hepmcp_BCID = new int[_maxNHepmcp];
+  _hepmcp_BCID.resize(_maxNHepmcp);
   //  _hepmcp_ID_parent = new float[_maxNHepmcp];
-  _hepmcp_status = new int[_maxNHepmcp];
-  _hepmcp_PDG = new int[_maxNHepmcp];
-  _hepmcp_E = new float[_maxNHepmcp];
-  _hepmcp_px = new float[_maxNHepmcp];
-  _hepmcp_py = new float[_maxNHepmcp];
-  _hepmcp_pz = new float[_maxNHepmcp];
-  _hepmcp_m1 = new int[_maxNHepmcp];
-  _hepmcp_m2 = new int[_maxNHepmcp];
+  _hepmcp_status.resize(_maxNHepmcp);
+  _hepmcp_PDG.resize(_maxNHepmcp);
+  _hepmcp_E.resize(_maxNHepmcp);
+  _hepmcp_px.resize(_maxNHepmcp);
+  _hepmcp_py.resize(_maxNHepmcp);
+  _hepmcp_pz.resize(_maxNHepmcp);
+  _hepmcp_m1.resize(_maxNHepmcp);
+  _hepmcp_m2.resize(_maxNHepmcp);
 
-  _calo_towers_iEta = new int[_maxNTowersCalo];
-  _calo_towers_iPhi = new int[_maxNTowersCalo];
-  _calo_towers_Eta = new float[_maxNTowersCalo];
-  _calo_towers_Phi = new float[_maxNTowersCalo];
-  _calo_towers_x = new float[_maxNTowersCalo];
-  _calo_towers_y = new float[_maxNTowersCalo];
-  _calo_towers_z = new float[_maxNTowersCalo];
+  // geometry arrays grow with push_back; reserve(1) so data() is non-null when Init creates the branches
+  _calo_towers_iEta.reserve(1);
+  _calo_towers_iPhi.reserve(1);
+  _calo_towers_Eta.reserve(1);
+  _calo_towers_Phi.reserve(1);
+  _calo_towers_x.reserve(1);
+  _calo_towers_y.reserve(1);
+  _calo_towers_z.reserve(1);
 
   for (int igem = 0; igem < 20; igem++)
   {
@@ -172,94 +172,94 @@ int EventEvaluator::Init(PHCompositeNode* /*topNode*/)
   if (_do_HITS)
   {
     _event_tree->Branch("nHits", &_nHitsLayers, "nHits/I");
-    _event_tree->Branch("hits_layerID", _hits_layerID, "hits_layerID[nHits]/I");
-    _event_tree->Branch("hits_trueID", _hits_trueID, "hits_trueID[nHits]/I");
-    _event_tree->Branch("hits_x", _hits_x, "hits_x[nHits]/F");
-    _event_tree->Branch("hits_y", _hits_y, "hits_y[nHits]/F");
-    _event_tree->Branch("hits_z", _hits_z, "hits_z[nHits]/F");
-    _event_tree->Branch("hits_t", _hits_t, "hits_t[nHits]/F");
+    _event_tree->Branch("hits_layerID", _hits_layerID.data(), "hits_layerID[nHits]/I");
+    _event_tree->Branch("hits_trueID", _hits_trueID.data(), "hits_trueID[nHits]/I");
+    _event_tree->Branch("hits_x", _hits_x.data(), "hits_x[nHits]/F");
+    _event_tree->Branch("hits_y", _hits_y.data(), "hits_y[nHits]/F");
+    _event_tree->Branch("hits_z", _hits_z.data(), "hits_z[nHits]/F");
+    _event_tree->Branch("hits_t", _hits_t.data(), "hits_t[nHits]/F");
   }
   if (_do_TRACKS)
   {
     _event_tree->Branch("nTracks", &_nTracks, "nTracks/I");
-    _event_tree->Branch("tracks_ID", _track_ID, "tracks_ID[nTracks]/F");
-    _event_tree->Branch("tracks_px", _track_px, "tracks_px[nTracks]/F");
-    _event_tree->Branch("tracks_py", _track_py, "tracks_py[nTracks]/F");
-    _event_tree->Branch("tracks_pz", _track_pz, "tracks_pz[nTracks]/F");
-    _event_tree->Branch("tracks_dca", _track_dca, "tracks_dca[nTracks]/F");
-    _event_tree->Branch("tracks_dca_2d", _track_dca_2d, "tracks_dca_2d[nTracks]/F");
-    _event_tree->Branch("tracks_trueID", _track_trueID, "tracks_trueID[nTracks]/F");
-    _event_tree->Branch("tracks_source", _track_source, "tracks_source[nTracks]/s");
+    _event_tree->Branch("tracks_ID", _track_ID.data(), "tracks_ID[nTracks]/F");
+    _event_tree->Branch("tracks_px", _track_px.data(), "tracks_px[nTracks]/F");
+    _event_tree->Branch("tracks_py", _track_py.data(), "tracks_py[nTracks]/F");
+    _event_tree->Branch("tracks_pz", _track_pz.data(), "tracks_pz[nTracks]/F");
+    _event_tree->Branch("tracks_dca", _track_dca.data(), "tracks_dca[nTracks]/F");
+    _event_tree->Branch("tracks_dca_2d", _track_dca_2d.data(), "tracks_dca_2d[nTracks]/F");
+    _event_tree->Branch("tracks_trueID", _track_trueID.data(), "tracks_trueID[nTracks]/F");
+    _event_tree->Branch("tracks_source", _track_source.data(), "tracks_source[nTracks]/s");
   }
   if (_do_PROJECTIONS)
   {
     _event_tree->Branch("nProjections", &_nProjections, "nProjections/I");
-    _event_tree->Branch("track_ProjTrackID", _track_ProjTrackID, "track_ProjTrackID[nProjections]/F");
-    _event_tree->Branch("track_ProjLayer", _track_ProjLayer, "track_ProjLayer[nProjections]/I");
-    _event_tree->Branch("track_TLP_x", _track_TLP_x, "track_TLP_x[nProjections]/F");
-    _event_tree->Branch("track_TLP_y", _track_TLP_y, "track_TLP_y[nProjections]/F");
-    _event_tree->Branch("track_TLP_z", _track_TLP_z, "track_TLP_z[nProjections]/F");
-    _event_tree->Branch("track_TLP_t", _track_TLP_t, "track_TLP_t[nProjections]/F");
-    _event_tree->Branch("track_TLP_true_x", _track_TLP_true_x, "track_TLP_true_x[nProjections]/F");
-    _event_tree->Branch("track_TLP_true_y", _track_TLP_true_y, "track_TLP_true_y[nProjections]/F");
-    _event_tree->Branch("track_TLP_true_z", _track_TLP_true_z, "track_TLP_true_z[nProjections]/F");
-    _event_tree->Branch("track_TLP_true_t", _track_TLP_true_t, "track_TLP_true_t[nProjections]/F");
+    _event_tree->Branch("track_ProjTrackID", _track_ProjTrackID.data(), "track_ProjTrackID[nProjections]/F");
+    _event_tree->Branch("track_ProjLayer", _track_ProjLayer.data(), "track_ProjLayer[nProjections]/I");
+    _event_tree->Branch("track_TLP_x", _track_TLP_x.data(), "track_TLP_x[nProjections]/F");
+    _event_tree->Branch("track_TLP_y", _track_TLP_y.data(), "track_TLP_y[nProjections]/F");
+    _event_tree->Branch("track_TLP_z", _track_TLP_z.data(), "track_TLP_z[nProjections]/F");
+    _event_tree->Branch("track_TLP_t", _track_TLP_t.data(), "track_TLP_t[nProjections]/F");
+    _event_tree->Branch("track_TLP_true_x", _track_TLP_true_x.data(), "track_TLP_true_x[nProjections]/F");
+    _event_tree->Branch("track_TLP_true_y", _track_TLP_true_y.data(), "track_TLP_true_y[nProjections]/F");
+    _event_tree->Branch("track_TLP_true_z", _track_TLP_true_z.data(), "track_TLP_true_z[nProjections]/F");
+    _event_tree->Branch("track_TLP_true_t", _track_TLP_true_t.data(), "track_TLP_true_t[nProjections]/F");
   }
   if (_do_HCALIN)
   {
     // towers HCAL-in
     _event_tree->Branch("tower_HCALIN_N", &_nTowers_HCALIN, "tower_HCALIN_N/I");
-    _event_tree->Branch("tower_HCALIN_E", _tower_HCALIN_E, "tower_HCALIN_E[tower_HCALIN_N]/F");
-    _event_tree->Branch("tower_HCALIN_iEta", _tower_HCALIN_iEta, "tower_HCALIN_iEta[tower_HCALIN_N]/I");
-    _event_tree->Branch("tower_HCALIN_iPhi", _tower_HCALIN_iPhi, "tower_HCALIN_iPhi[tower_HCALIN_N]/I");
-    _event_tree->Branch("tower_HCALIN_trueID", _tower_HCALIN_trueID, "tower_HCALIN_trueID[tower_HCALIN_N]/I");
+    _event_tree->Branch("tower_HCALIN_E", _tower_HCALIN_E.data(), "tower_HCALIN_E[tower_HCALIN_N]/F");
+    _event_tree->Branch("tower_HCALIN_iEta", _tower_HCALIN_iEta.data(), "tower_HCALIN_iEta[tower_HCALIN_N]/I");
+    _event_tree->Branch("tower_HCALIN_iPhi", _tower_HCALIN_iPhi.data(), "tower_HCALIN_iPhi[tower_HCALIN_N]/I");
+    _event_tree->Branch("tower_HCALIN_trueID", _tower_HCALIN_trueID.data(), "tower_HCALIN_trueID[tower_HCALIN_N]/I");
     if (_do_CLUSTERS)
     {
       // clusters HCAL-in
       _event_tree->Branch("cluster_HCALIN_N", &_nclusters_HCALIN, "cluster_HCALIN_N/I");
-      _event_tree->Branch("cluster_HCALIN_E", _cluster_HCALIN_E, "cluster_HCALIN_E[cluster_HCALIN_N]/F");
-      _event_tree->Branch("cluster_HCALIN_Eta", _cluster_HCALIN_Eta, "cluster_HCALIN_Eta[cluster_HCALIN_N]/F");
-      _event_tree->Branch("cluster_HCALIN_Phi", _cluster_HCALIN_Phi, "cluster_HCALIN_Phi[cluster_HCALIN_N]/F");
-      _event_tree->Branch("cluster_HCALIN_NTower", _cluster_HCALIN_NTower, "cluster_HCALIN_NTower[cluster_HCALIN_N]/I");
-      _event_tree->Branch("cluster_HCALIN_trueID", _cluster_HCALIN_trueID, "cluster_HCALIN_trueID[cluster_HCALIN_N]/I");
+      _event_tree->Branch("cluster_HCALIN_E", _cluster_HCALIN_E.data(), "cluster_HCALIN_E[cluster_HCALIN_N]/F");
+      _event_tree->Branch("cluster_HCALIN_Eta", _cluster_HCALIN_Eta.data(), "cluster_HCALIN_Eta[cluster_HCALIN_N]/F");
+      _event_tree->Branch("cluster_HCALIN_Phi", _cluster_HCALIN_Phi.data(), "cluster_HCALIN_Phi[cluster_HCALIN_N]/F");
+      _event_tree->Branch("cluster_HCALIN_NTower", _cluster_HCALIN_NTower.data(), "cluster_HCALIN_NTower[cluster_HCALIN_N]/I");
+      _event_tree->Branch("cluster_HCALIN_trueID", _cluster_HCALIN_trueID.data(), "cluster_HCALIN_trueID[cluster_HCALIN_N]/I");
     }
   }
   if (_do_HCALOUT)
   {
     // towers HCAL-out
     _event_tree->Branch("tower_HCALOUT_N", &_nTowers_HCALOUT, "tower_HCALOUT_N/I");
-    _event_tree->Branch("tower_HCALOUT_E", _tower_HCALOUT_E, "tower_HCALOUT_E[tower_HCALOUT_N]/F");
-    _event_tree->Branch("tower_HCALOUT_iEta", _tower_HCALOUT_iEta, "tower_HCALOUT_iEta[tower_HCALOUT_N]/I");
-    _event_tree->Branch("tower_HCALOUT_iPhi", _tower_HCALOUT_iPhi, "tower_HCALOUT_iPhi[tower_HCALOUT_N]/I");
-    _event_tree->Branch("tower_HCALOUT_trueID", _tower_HCALOUT_trueID, "tower_HCALOUT_trueID[tower_HCALOUT_N]/I");
+    _event_tree->Branch("tower_HCALOUT_E", _tower_HCALOUT_E.data(), "tower_HCALOUT_E[tower_HCALOUT_N]/F");
+    _event_tree->Branch("tower_HCALOUT_iEta", _tower_HCALOUT_iEta.data(), "tower_HCALOUT_iEta[tower_HCALOUT_N]/I");
+    _event_tree->Branch("tower_HCALOUT_iPhi", _tower_HCALOUT_iPhi.data(), "tower_HCALOUT_iPhi[tower_HCALOUT_N]/I");
+    _event_tree->Branch("tower_HCALOUT_trueID", _tower_HCALOUT_trueID.data(), "tower_HCALOUT_trueID[tower_HCALOUT_N]/I");
     if (_do_CLUSTERS)
     {
       // clusters HCAL-out
       _event_tree->Branch("cluster_HCALOUT_N", &_nclusters_HCALOUT, "cluster_HCALOUT_N/I");
-      _event_tree->Branch("cluster_HCALOUT_E", _cluster_HCALOUT_E, "cluster_HCALOUT_E[cluster_HCALOUT_N]/F");
-      _event_tree->Branch("cluster_HCALOUT_Eta", _cluster_HCALOUT_Eta, "cluster_HCALOUT_Eta[cluster_HCALOUT_N]/F");
-      _event_tree->Branch("cluster_HCALOUT_Phi", _cluster_HCALOUT_Phi, "cluster_HCALOUT_Phi[cluster_HCALOUT_N]/F");
-      _event_tree->Branch("cluster_HCALOUT_NTower", _cluster_HCALOUT_NTower, "cluster_HCALOUT_NTower[cluster_HCALOUT_N]/I");
-      _event_tree->Branch("cluster_HCALOUT_trueID", _cluster_HCALOUT_trueID, "cluster_HCALOUT_trueID[cluster_HCALOUT_N]/I");
+      _event_tree->Branch("cluster_HCALOUT_E", _cluster_HCALOUT_E.data(), "cluster_HCALOUT_E[cluster_HCALOUT_N]/F");
+      _event_tree->Branch("cluster_HCALOUT_Eta", _cluster_HCALOUT_Eta.data(), "cluster_HCALOUT_Eta[cluster_HCALOUT_N]/F");
+      _event_tree->Branch("cluster_HCALOUT_Phi", _cluster_HCALOUT_Phi.data(), "cluster_HCALOUT_Phi[cluster_HCALOUT_N]/F");
+      _event_tree->Branch("cluster_HCALOUT_NTower", _cluster_HCALOUT_NTower.data(), "cluster_HCALOUT_NTower[cluster_HCALOUT_N]/I");
+      _event_tree->Branch("cluster_HCALOUT_trueID", _cluster_HCALOUT_trueID.data(), "cluster_HCALOUT_trueID[cluster_HCALOUT_N]/I");
     }
   }
   if (_do_CEMC)
   {
     // towers CEMC
     _event_tree->Branch("tower_CEMC_N", &_nTowers_CEMC, "tower_CEMC_N/I");
-    _event_tree->Branch("tower_CEMC_E", _tower_CEMC_E, "tower_CEMC_E[tower_CEMC_N]/F");
-    _event_tree->Branch("tower_CEMC_iEta", _tower_CEMC_iEta, "tower_CEMC_iEta[tower_CEMC_N]/I");
-    _event_tree->Branch("tower_CEMC_iPhi", _tower_CEMC_iPhi, "tower_CEMC_iPhi[tower_CEMC_N]/I");
-    _event_tree->Branch("tower_CEMC_trueID", _tower_CEMC_trueID, "tower_CEMC_trueID[tower_CEMC_N]/I");
+    _event_tree->Branch("tower_CEMC_E", _tower_CEMC_E.data(), "tower_CEMC_E[tower_CEMC_N]/F");
+    _event_tree->Branch("tower_CEMC_iEta", _tower_CEMC_iEta.data(), "tower_CEMC_iEta[tower_CEMC_N]/I");
+    _event_tree->Branch("tower_CEMC_iPhi", _tower_CEMC_iPhi.data(), "tower_CEMC_iPhi[tower_CEMC_N]/I");
+    _event_tree->Branch("tower_CEMC_trueID", _tower_CEMC_trueID.data(), "tower_CEMC_trueID[tower_CEMC_N]/I");
     if (_do_CLUSTERS)
     {
       // clusters CEMC
       _event_tree->Branch("cluster_CEMC_N", &_nclusters_CEMC, "cluster_CEMC_N/I");
-      _event_tree->Branch("cluster_CEMC_E", _cluster_CEMC_E, "cluster_CEMC_E[cluster_CEMC_N]/F");
-      _event_tree->Branch("cluster_CEMC_Eta", _cluster_CEMC_Eta, "cluster_CEMC_Eta[cluster_CEMC_N]/F");
-      _event_tree->Branch("cluster_CEMC_Phi", _cluster_CEMC_Phi, "cluster_CEMC_Phi[cluster_CEMC_N]/F");
-      _event_tree->Branch("cluster_CEMC_NTower", _cluster_CEMC_NTower, "cluster_CEMC_NTower[cluster_CEMC_N]/I");
-      _event_tree->Branch("cluster_CEMC_trueID", _cluster_CEMC_trueID, "cluster_CEMC_trueID[cluster_CEMC_N]/I");
+      _event_tree->Branch("cluster_CEMC_E", _cluster_CEMC_E.data(), "cluster_CEMC_E[cluster_CEMC_N]/F");
+      _event_tree->Branch("cluster_CEMC_Eta", _cluster_CEMC_Eta.data(), "cluster_CEMC_Eta[cluster_CEMC_N]/F");
+      _event_tree->Branch("cluster_CEMC_Phi", _cluster_CEMC_Phi.data(), "cluster_CEMC_Phi[cluster_CEMC_N]/F");
+      _event_tree->Branch("cluster_CEMC_NTower", _cluster_CEMC_NTower.data(), "cluster_CEMC_NTower[cluster_CEMC_N]/I");
+      _event_tree->Branch("cluster_CEMC_trueID", _cluster_CEMC_trueID.data(), "cluster_CEMC_trueID[cluster_CEMC_N]/I");
     }
   }
   if (_do_VERTEX)
@@ -277,14 +277,14 @@ int EventEvaluator::Init(PHCompositeNode* /*topNode*/)
   {
     // MC particles
     _event_tree->Branch("nMCPart", &_nMCPart, "nMCPart/I");
-    _event_tree->Branch("mcpart_ID", _mcpart_ID, "mcpart_ID[nMCPart]/I");
-    _event_tree->Branch("mcpart_ID_parent", _mcpart_ID_parent, "mcpart_ID_parent[nMCPart]/I");
-    _event_tree->Branch("mcpart_PDG", _mcpart_PDG, "mcpart_PDG[nMCPart]/I");
-    _event_tree->Branch("mcpart_E", _mcpart_E, "mcpart_E[nMCPart]/F");
-    _event_tree->Branch("mcpart_px", _mcpart_px, "mcpart_px[nMCPart]/F");
-    _event_tree->Branch("mcpart_py", _mcpart_py, "mcpart_py[nMCPart]/F");
-    _event_tree->Branch("mcpart_pz", _mcpart_pz, "mcpart_pz[nMCPart]/F");
-    _event_tree->Branch("mcpart_BCID", _mcpart_BCID, "mcpart_BCID[nMCPart]/I");
+    _event_tree->Branch("mcpart_ID", _mcpart_ID.data(), "mcpart_ID[nMCPart]/I");
+    _event_tree->Branch("mcpart_ID_parent", _mcpart_ID_parent.data(), "mcpart_ID_parent[nMCPart]/I");
+    _event_tree->Branch("mcpart_PDG", _mcpart_PDG.data(), "mcpart_PDG[nMCPart]/I");
+    _event_tree->Branch("mcpart_E", _mcpart_E.data(), "mcpart_E[nMCPart]/F");
+    _event_tree->Branch("mcpart_px", _mcpart_px.data(), "mcpart_px[nMCPart]/F");
+    _event_tree->Branch("mcpart_py", _mcpart_py.data(), "mcpart_py[nMCPart]/F");
+    _event_tree->Branch("mcpart_pz", _mcpart_pz.data(), "mcpart_pz[nMCPart]/F");
+    _event_tree->Branch("mcpart_BCID", _mcpart_BCID.data(), "mcpart_BCID[nMCPart]/I");
   }
   if (_do_HEPMC)
   {
@@ -295,15 +295,15 @@ int EventEvaluator::Init(PHCompositeNode* /*topNode*/)
     _event_tree->Branch("hepmcp_x2", &_hepmcp_x2, "hepmcp_x2/F");
 
     //    _event_tree->Branch("hepmcp_ID_parent", _hepmcp_ID_parent, "hepmcp_ID_parent[nHepmcp]/F");
-    _event_tree->Branch("hepmcp_status", _hepmcp_status, "hepmcp_status[nHepmcp]/I");
-    _event_tree->Branch("hepmcp_PDG", _hepmcp_PDG, "hepmcp_PDG[nHepmcp]/I");
-    _event_tree->Branch("hepmcp_E", _hepmcp_E, "hepmcp_E[nHepmcp]/F");
-    _event_tree->Branch("hepmcp_px", _hepmcp_px, "hepmcp_px[nHepmcp]/F");
-    _event_tree->Branch("hepmcp_py", _hepmcp_py, "hepmcp_py[nHepmcp]/F");
-    _event_tree->Branch("hepmcp_pz", _hepmcp_pz, "hepmcp_pz[nHepmcp]/F");
-    _event_tree->Branch("hepmcp_BCID", _hepmcp_BCID, "hepmcp_BCID[nHepmcp]/I");
-    _event_tree->Branch("hepmcp_m1", _hepmcp_m1, "hepmcp_m1[nHepmcp]/I");
-    _event_tree->Branch("hepmcp_m2", _hepmcp_m2, "hepmcp_m2[nHepmcp]/I");
+    _event_tree->Branch("hepmcp_status", _hepmcp_status.data(), "hepmcp_status[nHepmcp]/I");
+    _event_tree->Branch("hepmcp_PDG", _hepmcp_PDG.data(), "hepmcp_PDG[nHepmcp]/I");
+    _event_tree->Branch("hepmcp_E", _hepmcp_E.data(), "hepmcp_E[nHepmcp]/F");
+    _event_tree->Branch("hepmcp_px", _hepmcp_px.data(), "hepmcp_px[nHepmcp]/F");
+    _event_tree->Branch("hepmcp_py", _hepmcp_py.data(), "hepmcp_py[nHepmcp]/F");
+    _event_tree->Branch("hepmcp_pz", _hepmcp_pz.data(), "hepmcp_pz[nHepmcp]/F");
+    _event_tree->Branch("hepmcp_BCID", _hepmcp_BCID.data(), "hepmcp_BCID[nHepmcp]/I");
+    _event_tree->Branch("hepmcp_m1", _hepmcp_m1.data(), "hepmcp_m1[nHepmcp]/I");
+    _event_tree->Branch("hepmcp_m2", _hepmcp_m2.data(), "hepmcp_m2[nHepmcp]/I");
   }
 
   if (_do_GEOMETRY)
@@ -314,13 +314,13 @@ int EventEvaluator::Init(PHCompositeNode* /*topNode*/)
     // tracks and hits
     _geometry_tree->Branch("calo", &_calo_ID, "nHits/I");
     _geometry_tree->Branch("calo_towers_N", &_calo_towers_N, "calo_towers_N/I");
-    _geometry_tree->Branch("calo_towers_iEta", _calo_towers_iEta, "calo_towers_iEta[calo_towers_N]/I");
-    _geometry_tree->Branch("calo_towers_iPhi", _calo_towers_iPhi, "calo_towers_iPhi[calo_towers_N]/I");
-    _geometry_tree->Branch("calo_towers_Eta", _calo_towers_Eta, "calo_towers_Eta[calo_towers_N]/F");
-    _geometry_tree->Branch("calo_towers_Phi", _calo_towers_Phi, "calo_towers_Phi[calo_towers_N]/F");
-    _geometry_tree->Branch("calo_towers_x", _calo_towers_x, "calo_towers_x[calo_towers_N]/F");
-    _geometry_tree->Branch("calo_towers_y", _calo_towers_y, "calo_towers_y[calo_towers_N]/F");
-    _geometry_tree->Branch("calo_towers_z", _calo_towers_z, "calo_towers_z[calo_towers_N]/F");
+    _geometry_tree->Branch("calo_towers_iEta", _calo_towers_iEta.data(), "calo_towers_iEta[calo_towers_N]/I");
+    _geometry_tree->Branch("calo_towers_iPhi", _calo_towers_iPhi.data(), "calo_towers_iPhi[calo_towers_N]/I");
+    _geometry_tree->Branch("calo_towers_Eta", _calo_towers_Eta.data(), "calo_towers_Eta[calo_towers_N]/F");
+    _geometry_tree->Branch("calo_towers_Phi", _calo_towers_Phi.data(), "calo_towers_Phi[calo_towers_N]/F");
+    _geometry_tree->Branch("calo_towers_x", _calo_towers_x.data(), "calo_towers_x[calo_towers_N]/F");
+    _geometry_tree->Branch("calo_towers_y", _calo_towers_y.data(), "calo_towers_y[calo_towers_N]/F");
+    _geometry_tree->Branch("calo_towers_z", _calo_towers_z.data(), "calo_towers_z[calo_towers_N]/F");
   }
 
   return Fun4AllReturnCodes::EVENT_OK;
@@ -536,9 +536,9 @@ void EventEvaluator::fillOutputNtuples(PHCompositeNode* topNode)
             {
               std::cout << __PRETTY_FUNCTION__ << " found hit with id " << hit_iter->second->get_trkid() << std::endl;
             }
-            if (_nHitsLayers > _maxNHits)
+            // The hit arrays hold _maxNHits entries (the old `>` check wrote one past the end)
+            if (reachedLimit(_nHitsLayers, _maxNHits, "hits"))
             {
-              std::cout << __PRETTY_FUNCTION__ << " exceededed maximum hit array size! Please check where these hits come from!" << std::endl;
               break;
             }
             _hits_x[_nHitsLayers] = hit_iter->second->get_x(0);
@@ -633,16 +633,17 @@ void EventEvaluator::fillOutputNtuples(PHCompositeNode* topNode)
                it != all_towers.second; ++it)
           {
             _calo_ID = kHCALIN;
-            _calo_towers_iEta[_calo_towers_N] = it->second->get_bineta();
-            _calo_towers_iPhi[_calo_towers_N] = it->second->get_binphi();
-            _calo_towers_Eta[_calo_towers_N] = it->second->get_eta();
-            _calo_towers_Phi[_calo_towers_N] = it->second->get_phi();
-            _calo_towers_x[_calo_towers_N] = it->second->get_center_x();
-            _calo_towers_y[_calo_towers_N] = it->second->get_center_y();
-            _calo_towers_z[_calo_towers_N] = it->second->get_center_z();
+            _calo_towers_iEta.push_back(it->second->get_bineta());
+            _calo_towers_iPhi.push_back(it->second->get_binphi());
+            _calo_towers_Eta.push_back(it->second->get_eta());
+            _calo_towers_Phi.push_back(it->second->get_phi());
+            _calo_towers_x.push_back(it->second->get_center_x());
+            _calo_towers_y.push_back(it->second->get_center_y());
+            _calo_towers_z.push_back(it->second->get_center_z());
             _calo_towers_N++;
           }
           _geometry_done[kHCALIN] = 1;
+          pointGeometryBranches();
           _geometry_tree->Fill();
           resetGeometryArrays();
         }
@@ -657,6 +658,10 @@ void EventEvaluator::fillOutputNtuples(PHCompositeNode* topNode)
             if (tower->get_energy() < _reco_e_threshold)
             {
               continue;
+            }
+            if (reachedLimit(_nTowers_HCALIN, _maxNTowersCentral, "HCALIN towers"))
+            {
+              break;
             }
             _tower_HCALIN_iEta[_nTowers_HCALIN] = tower->get_bineta();
             _tower_HCALIN_iPhi[_nTowers_HCALIN] = tower->get_binphi();
@@ -725,16 +730,17 @@ void EventEvaluator::fillOutputNtuples(PHCompositeNode* topNode)
                it != all_towers.second; ++it)
           {
             _calo_ID = kHCALOUT;
-            _calo_towers_iEta[_calo_towers_N] = it->second->get_bineta();
-            _calo_towers_iPhi[_calo_towers_N] = it->second->get_binphi();
-            _calo_towers_Eta[_calo_towers_N] = it->second->get_eta();
-            _calo_towers_Phi[_calo_towers_N] = it->second->get_phi();
-            _calo_towers_x[_calo_towers_N] = it->second->get_center_x();
-            _calo_towers_y[_calo_towers_N] = it->second->get_center_y();
-            _calo_towers_z[_calo_towers_N] = it->second->get_center_z();
+            _calo_towers_iEta.push_back(it->second->get_bineta());
+            _calo_towers_iPhi.push_back(it->second->get_binphi());
+            _calo_towers_Eta.push_back(it->second->get_eta());
+            _calo_towers_Phi.push_back(it->second->get_phi());
+            _calo_towers_x.push_back(it->second->get_center_x());
+            _calo_towers_y.push_back(it->second->get_center_y());
+            _calo_towers_z.push_back(it->second->get_center_z());
             _calo_towers_N++;
           }
           _geometry_done[kHCALOUT] = 1;
+          pointGeometryBranches();
           _geometry_tree->Fill();
           resetGeometryArrays();
         }
@@ -749,6 +755,10 @@ void EventEvaluator::fillOutputNtuples(PHCompositeNode* topNode)
             if (tower->get_energy() < _reco_e_threshold)
             {
               continue;
+            }
+            if (reachedLimit(_nTowers_HCALOUT, _maxNTowersCentral, "HCALOUT towers"))
+            {
+              break;
             }
             _tower_HCALOUT_iEta[_nTowers_HCALOUT] = tower->get_bineta();
             _tower_HCALOUT_iPhi[_nTowers_HCALOUT] = tower->get_binphi();
@@ -817,16 +827,17 @@ void EventEvaluator::fillOutputNtuples(PHCompositeNode* topNode)
                it != all_towers.second; ++it)
           {
             _calo_ID = kCEMC;
-            _calo_towers_iEta[_calo_towers_N] = it->second->get_bineta();
-            _calo_towers_iPhi[_calo_towers_N] = it->second->get_binphi();
-            _calo_towers_Eta[_calo_towers_N] = it->second->get_eta();
-            _calo_towers_Phi[_calo_towers_N] = it->second->get_phi();
-            _calo_towers_x[_calo_towers_N] = it->second->get_center_x();
-            _calo_towers_y[_calo_towers_N] = it->second->get_center_y();
-            _calo_towers_z[_calo_towers_N] = it->second->get_center_z();
+            _calo_towers_iEta.push_back(it->second->get_bineta());
+            _calo_towers_iPhi.push_back(it->second->get_binphi());
+            _calo_towers_Eta.push_back(it->second->get_eta());
+            _calo_towers_Phi.push_back(it->second->get_phi());
+            _calo_towers_x.push_back(it->second->get_center_x());
+            _calo_towers_y.push_back(it->second->get_center_y());
+            _calo_towers_z.push_back(it->second->get_center_z());
             _calo_towers_N++;
           }
           _geometry_done[kCEMC] = 1;
+          pointGeometryBranches();
           _geometry_tree->Fill();
           resetGeometryArrays();
         }
@@ -843,6 +854,10 @@ void EventEvaluator::fillOutputNtuples(PHCompositeNode* topNode)
               continue;
             }
 
+            if (reachedLimit(_nTowers_CEMC, _maxNTowersCentral, "CEMC towers"))
+            {
+              break;
+            }
             _tower_CEMC_iEta[_nTowers_CEMC] = tower->get_bineta();
             _tower_CEMC_iPhi[_nTowers_CEMC] = tower->get_binphi();
             _tower_CEMC_E[_nTowers_CEMC] = tower->get_energy();
@@ -911,6 +926,10 @@ void EventEvaluator::fillOutputNtuples(PHCompositeNode* topNode)
           continue;
         }
 
+        if (reachedLimit(_nclusters_HCALIN, _maxNclustersCentral, "HCALIN clusters"))
+        {
+          break;
+        }
         _cluster_HCALIN_E[_nclusters_HCALIN] = cluster->get_energy();
         _cluster_HCALIN_NTower[_nclusters_HCALIN] = cluster->getNTowers();
         _cluster_HCALIN_Phi[_nclusters_HCALIN] = cluster->get_phi();
@@ -983,6 +1002,10 @@ void EventEvaluator::fillOutputNtuples(PHCompositeNode* topNode)
           continue;
         }
 
+        if (reachedLimit(_nclusters_HCALOUT, _maxNclustersCentral, "HCALOUT clusters"))
+        {
+          break;
+        }
         _cluster_HCALOUT_E[_nclusters_HCALOUT] = cluster->get_energy();
         _cluster_HCALOUT_NTower[_nclusters_HCALOUT] = cluster->getNTowers();
         _cluster_HCALOUT_Phi[_nclusters_HCALOUT] = cluster->get_phi();
@@ -1055,6 +1078,10 @@ void EventEvaluator::fillOutputNtuples(PHCompositeNode* topNode)
           continue;
         }
 
+        if (reachedLimit(_nclusters_CEMC, _maxNclustersCentral, "CEMC clusters"))
+        {
+          break;
+        }
         _cluster_CEMC_E[_nclusters_CEMC] = cluster->get_energy();
         _cluster_CEMC_NTower[_nclusters_CEMC] = cluster->getNTowers();
         _cluster_CEMC_Phi[_nclusters_CEMC] = cluster->get_phi();
@@ -1132,6 +1159,11 @@ void EventEvaluator::fillOutputNtuples(PHCompositeNode* topNode)
           SvtxTrack_FastSim* track = dynamic_cast<SvtxTrack_FastSim*>(track_itr->second);
           if (track)
           {
+            // The track arrays hold _maxNTracks entries: the rest of the event's tracks are not saved
+            if (reachedLimit(_nTracks, _maxNTracks, "tracks"))
+            {
+              break;
+            }
             _track_ID[_nTracks] = track->get_id();
             _track_px[_nTracks] = track->get_px();
             _track_py[_nTracks] = track->get_py();
@@ -1161,6 +1193,11 @@ void EventEvaluator::fillOutputNtuples(PHCompositeNode* topNode)
                 int trackStateIndex = GetProjectionIndex(trackStateName);
                 if (trackStateIndex > -1)
                 {
+                  // The projection arrays hold _maxNProjections entries: the rest of the event's projections are not saved
+                  if (reachedLimit(_nProjections, _maxNProjections, "track projections"))
+                  {
+                    break;
+                  }
                   // save true projection info to given branch
                   _track_TLP_true_x[_nProjections] = trkstates->second->get_pos(0);
                   _track_TLP_true_y[_nProjections] = trkstates->second->get_pos(1);
@@ -1308,6 +1345,10 @@ void EventEvaluator::fillOutputNtuples(PHCompositeNode* topNode)
           continue;
         }
 
+        if (reachedLimit(_nMCPart, _maxNMCPart, "MC particles"))
+        {
+          break;
+        }
         _mcpart_ID[_nMCPart] = g4particle->get_track_id();
         _mcpart_ID_parent[_nMCPart] = g4particle->get_parent_id();
         _mcpart_PDG[_nMCPart] = g4particle->get_pid();
@@ -1390,6 +1431,10 @@ void EventEvaluator::fillOutputNtuples(PHCompositeNode* topNode)
                iter != truthevent->particles_end();
                ++iter)
           {
+            if (reachedLimit(_nHepmcp, _maxNHepmcp, "HepMC particles"))
+            {
+              break;
+            }
             _hepmcp_E[_nHepmcp] = (*iter)->momentum().e();
             _hepmcp_PDG[_nHepmcp] = (*iter)->pdg_id();
             _hepmcp_px[_nHepmcp] = (*iter)->momentum().px();
@@ -1514,18 +1559,39 @@ std::string EventEvaluator::GetProjectionNameFromIndex(int projindex)
   }
 }
 
+bool EventEvaluator::reachedLimit(int count, int limit, const std::string& what)
+{
+  if (count < limit)
+  {
+    return false;
+  }
+  if (_warnedLimits.insert(what).second)
+  {
+    std::cout << PHWHERE << " more than " << limit << " " << what << " in an event, the rest are not saved (reported once)" << std::endl;
+  }
+  return true;
+}
+
+void EventEvaluator::pointGeometryBranches()
+{
+  _geometry_tree->SetBranchAddress("calo_towers_iEta", _calo_towers_iEta.data());
+  _geometry_tree->SetBranchAddress("calo_towers_iPhi", _calo_towers_iPhi.data());
+  _geometry_tree->SetBranchAddress("calo_towers_Eta", _calo_towers_Eta.data());
+  _geometry_tree->SetBranchAddress("calo_towers_Phi", _calo_towers_Phi.data());
+  _geometry_tree->SetBranchAddress("calo_towers_x", _calo_towers_x.data());
+  _geometry_tree->SetBranchAddress("calo_towers_y", _calo_towers_y.data());
+  _geometry_tree->SetBranchAddress("calo_towers_z", _calo_towers_z.data());
+}
+
 void EventEvaluator::resetGeometryArrays()
 {
-  for (Int_t igeo = 0; igeo < _calo_towers_N; igeo++)
-  {
-    _calo_towers_iEta[_calo_towers_N] = -10000;
-    _calo_towers_iPhi[_calo_towers_N] = -10000;
-    _calo_towers_Eta[_calo_towers_N] = -10000;
-    _calo_towers_Phi[_calo_towers_N] = -10000;
-    _calo_towers_x[_calo_towers_N] = -10000;
-    _calo_towers_y[_calo_towers_N] = -10000;
-    _calo_towers_z[_calo_towers_N] = -10000;
-  }
+  _calo_towers_iEta.clear();
+  _calo_towers_iPhi.clear();
+  _calo_towers_Eta.clear();
+  _calo_towers_Phi.clear();
+  _calo_towers_x.clear();
+  _calo_towers_y.clear();
+  _calo_towers_z.clear();
   _calo_ID = -1;
   _calo_towers_N = 0;
 }

@@ -9,8 +9,10 @@
 
 #include <fun4all/SubsysReco.h>
 
+#include <array>
 #include <set>
 #include <string>
+#include <vector>
 
 class CaloEvalStack;
 class PHCompositeNode;
@@ -100,53 +102,53 @@ class EventEvaluator : public SubsysReco
 
   // track hits
   int _nHitsLayers = 0;
-  int* _hits_layerID = nullptr;
-  int* _hits_trueID = nullptr;
-  float* _hits_x = nullptr;
-  float* _hits_y = nullptr;
-  float* _hits_z = nullptr;
-  float* _hits_t = nullptr;
+  std::vector<int> _hits_layerID;
+  std::vector<int> _hits_trueID;
+  std::vector<float> _hits_x;
+  std::vector<float> _hits_y;
+  std::vector<float> _hits_z;
+  std::vector<float> _hits_t;
 
   // towers
   int _nTowers_HCALIN = 0;
-  float* _tower_HCALIN_E = nullptr;
-  int* _tower_HCALIN_iEta = nullptr;
-  int* _tower_HCALIN_iPhi = nullptr;
-  int* _tower_HCALIN_trueID = nullptr;
+  std::vector<float> _tower_HCALIN_E;
+  std::vector<int> _tower_HCALIN_iEta;
+  std::vector<int> _tower_HCALIN_iPhi;
+  std::vector<int> _tower_HCALIN_trueID;
 
   int _nTowers_HCALOUT = 0;
-  float* _tower_HCALOUT_E = nullptr;
-  int* _tower_HCALOUT_iEta = nullptr;
-  int* _tower_HCALOUT_iPhi = nullptr;
-  int* _tower_HCALOUT_trueID = nullptr;
+  std::vector<float> _tower_HCALOUT_E;
+  std::vector<int> _tower_HCALOUT_iEta;
+  std::vector<int> _tower_HCALOUT_iPhi;
+  std::vector<int> _tower_HCALOUT_trueID;
 
   int _nTowers_CEMC = 0;
-  float* _tower_CEMC_E = nullptr;
-  int* _tower_CEMC_iEta = nullptr;
-  int* _tower_CEMC_iPhi = nullptr;
-  int* _tower_CEMC_trueID = nullptr;
+  std::vector<float> _tower_CEMC_E;
+  std::vector<int> _tower_CEMC_iEta;
+  std::vector<int> _tower_CEMC_iPhi;
+  std::vector<int> _tower_CEMC_trueID;
 
   // clusters
   int _nclusters_HCALIN = 0;
-  float* _cluster_HCALIN_E = nullptr;
-  float* _cluster_HCALIN_Eta = nullptr;
-  float* _cluster_HCALIN_Phi = nullptr;
-  int* _cluster_HCALIN_NTower = nullptr;
-  int* _cluster_HCALIN_trueID = nullptr;
+  std::vector<float> _cluster_HCALIN_E;
+  std::vector<float> _cluster_HCALIN_Eta;
+  std::vector<float> _cluster_HCALIN_Phi;
+  std::vector<int> _cluster_HCALIN_NTower;
+  std::vector<int> _cluster_HCALIN_trueID;
 
   int _nclusters_HCALOUT = 0;
-  float* _cluster_HCALOUT_E = nullptr;
-  float* _cluster_HCALOUT_Eta = nullptr;
-  float* _cluster_HCALOUT_Phi = nullptr;
-  int* _cluster_HCALOUT_NTower = nullptr;
-  int* _cluster_HCALOUT_trueID = nullptr;
+  std::vector<float> _cluster_HCALOUT_E;
+  std::vector<float> _cluster_HCALOUT_Eta;
+  std::vector<float> _cluster_HCALOUT_Phi;
+  std::vector<int> _cluster_HCALOUT_NTower;
+  std::vector<int> _cluster_HCALOUT_trueID;
 
   int _nclusters_CEMC = 0;
-  float* _cluster_CEMC_E = nullptr;
-  float* _cluster_CEMC_Eta = nullptr;
-  float* _cluster_CEMC_Phi = nullptr;
-  int* _cluster_CEMC_NTower = nullptr;
-  int* _cluster_CEMC_trueID = nullptr;
+  std::vector<float> _cluster_CEMC_E;
+  std::vector<float> _cluster_CEMC_Eta;
+  std::vector<float> _cluster_CEMC_Phi;
+  std::vector<int> _cluster_CEMC_NTower;
+  std::vector<int> _cluster_CEMC_trueID;
 
   // vertex
   float _vertex_x = 0.;
@@ -159,37 +161,40 @@ class EventEvaluator : public SubsysReco
 
   // tracks
   int _nTracks = 0;
-  float* _track_ID = nullptr;
-  float* _track_px = nullptr;
-  float* _track_py = nullptr;
-  float* _track_pz = nullptr;
-  float* _track_dca = nullptr;
-  float* _track_dca_2d = nullptr;
-  float* _track_trueID = nullptr;
-  unsigned short* _track_source = nullptr;
+  std::vector<float> _track_ID;
+  std::vector<float> _track_px;
+  std::vector<float> _track_py;
+  std::vector<float> _track_pz;
+  std::vector<float> _track_dca;
+  std::vector<float> _track_dca_2d;
+  std::vector<float> _track_trueID;
+  std::vector<unsigned short> _track_source;
+
+  // array families whose limit (_maxN...) was already reported: each is reported once per job
+  std::set<std::string> _warnedLimits;
 
   int _nProjections = 0;
-  float* _track_ProjTrackID = nullptr;
-  int* _track_ProjLayer = nullptr;
-  float* _track_TLP_x = nullptr;
-  float* _track_TLP_y = nullptr;
-  float* _track_TLP_z = nullptr;
-  float* _track_TLP_t = nullptr;
-  float* _track_TLP_true_x = nullptr;
-  float* _track_TLP_true_y = nullptr;
-  float* _track_TLP_true_z = nullptr;
-  float* _track_TLP_true_t = nullptr;
+  std::vector<float> _track_ProjTrackID;
+  std::vector<int> _track_ProjLayer;
+  std::vector<float> _track_TLP_x;
+  std::vector<float> _track_TLP_y;
+  std::vector<float> _track_TLP_z;
+  std::vector<float> _track_TLP_t;
+  std::vector<float> _track_TLP_true_x;
+  std::vector<float> _track_TLP_true_y;
+  std::vector<float> _track_TLP_true_z;
+  std::vector<float> _track_TLP_true_t;
 
   // MC particles
   int _nMCPart = 0;
-  int* _mcpart_ID = nullptr;
-  int* _mcpart_ID_parent = nullptr;
-  int* _mcpart_PDG = nullptr;
-  float* _mcpart_E = nullptr;
-  float* _mcpart_px = nullptr;
-  float* _mcpart_py = nullptr;
-  float* _mcpart_pz = nullptr;
-  int* _mcpart_BCID = nullptr;
+  std::vector<int> _mcpart_ID;
+  std::vector<int> _mcpart_ID_parent;
+  std::vector<int> _mcpart_PDG;
+  std::vector<float> _mcpart_E;
+  std::vector<float> _mcpart_px;
+  std::vector<float> _mcpart_py;
+  std::vector<float> _mcpart_pz;
+  std::vector<int> _mcpart_BCID;
 
   // MC particles
   int _nHepmcp = 0;
@@ -197,26 +202,26 @@ class EventEvaluator : public SubsysReco
   float _hepmcp_x1 = 0.;
   float _hepmcp_x2 = 0.;
   //  float* _hepmcp_ID_parent;
-  int* _hepmcp_status = nullptr;
-  int* _hepmcp_PDG = nullptr;
-  float* _hepmcp_E = nullptr;
-  float* _hepmcp_px = nullptr;
-  float* _hepmcp_py = nullptr;
-  float* _hepmcp_pz = nullptr;
-  int* _hepmcp_m1 = nullptr;
-  int* _hepmcp_m2 = nullptr;
-  int* _hepmcp_BCID = nullptr;
+  std::vector<int> _hepmcp_status;
+  std::vector<int> _hepmcp_PDG;
+  std::vector<float> _hepmcp_E;
+  std::vector<float> _hepmcp_px;
+  std::vector<float> _hepmcp_py;
+  std::vector<float> _hepmcp_pz;
+  std::vector<int> _hepmcp_m1;
+  std::vector<int> _hepmcp_m2;
+  std::vector<int> _hepmcp_BCID;
 
   int _calo_ID = 0;
   int _calo_towers_N = 0;
-  int* _calo_towers_iEta = nullptr;
-  int* _calo_towers_iPhi = nullptr;
-  float* _calo_towers_Eta = nullptr;
-  float* _calo_towers_Phi = nullptr;
-  float* _calo_towers_x = nullptr;
-  float* _calo_towers_y = nullptr;
-  float* _calo_towers_z = nullptr;
-  int* _geometry_done = nullptr;
+  std::vector<int> _calo_towers_iEta;
+  std::vector<int> _calo_towers_iPhi;
+  std::vector<float> _calo_towers_Eta;
+  std::vector<float> _calo_towers_Phi;
+  std::vector<float> _calo_towers_x;
+  std::vector<float> _calo_towers_y;
+  std::vector<float> _calo_towers_z;
+  std::array<int, 20> _geometry_done{};
 
   float _reco_e_threshold = 0.;
   float _reco_e_threshold_BECAL = 0.;
@@ -243,12 +248,13 @@ class EventEvaluator : public SubsysReco
   int GetProjectionIndex(const std::string& projname);    ///< return track projection index for given track projection layer
   std::string GetProjectionNameFromIndex(int projindex);  ///< return track projection layer name from projection index (see GetProjectionIndex)
   void fillOutputNtuples(PHCompositeNode* topNode);       ///< dump the evaluator information into ntuple for external analysis
+  void pointGeometryBranches();                           ///< point the calo_towers_* branches at their vectors' current data, right before _geometry_tree->Fill()
   void resetGeometryArrays();                             ///< reset the tree variables before filling for a new event
   void resetBuffer();                                     ///< reset the tree variables before filling for a new event
+  bool reachedLimit(int count, int limit, const std::string& what);  ///< true when an array is full; reports it once per family
 
   const int _maxNHits = 10000;
   const int _maxNTowersCentral = 2000;
-  const int _maxNTowersCalo = 5000000;
   const int _maxNclustersCentral = 2000;
   const int _maxNTracks = 200;
   const int _maxNProjections = 2000;
