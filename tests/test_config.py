@@ -3,7 +3,7 @@ import pytest
 
 from devtools_config import load_config
 
-DEFAULTS = {"WSL_DISTRO": "", "SPHENIX_RELEASE": "", "PRIVATE_PATTERNS": ""}
+DEFAULTS = {"KFPCHECK_DST": "", "KFPCHECK_KAPPA_CSV": "", "WSL_DISTRO": "", "SPHENIX_RELEASE": "", "PRIVATE_PATTERNS": ""}
 
 
 def test_missing_file_gives_defaults(tmp_path):
@@ -36,3 +36,9 @@ def test_llvm_bin_retired(tmp_path):
     f.write_text('LLVM_BIN = "x"\n')
     with pytest.raises(ValueError, match="unknown key"):
         load_config(f)
+
+
+def test_harness_keys_accepted(tmp_path):
+    f = tmp_path / "c.toml"
+    f.write_text("KFPCHECK_DST = '/data/x.root'\nKFPCHECK_KAPPA_CSV = '/data/k.csv'\n")
+    assert load_config(f)["KFPCHECK_DST"] == "/data/x.root"
