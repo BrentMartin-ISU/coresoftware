@@ -3,8 +3,9 @@
 `prepared(repo, base)` makes `../<repo>-review-tmp/checkout`: a detached `git worktree` at HEAD (staged review) or at
 the merge base with `base` (branch review), sparse — only the changed files are checked out — with the change applied
 and staged there, uncommitted (CodeRabbit's --uncommitted skips untracked files, so new files must be staged). The
-checkout holds no unstaged edits, no ignored or untracked files and no unchanged files, so a reviewer can't send what
-isn't there. Everything is removed when the `with` block ends, on every path.
+checkout's folder holds no unstaged edits, no ignored or untracked files and no unchanged files. It is a linked
+worktree, though: git run inside it still reaches the repo's whole history, every local branch and the remotes
+(accepted risk, docs/how-it-works/review.md). Everything is removed when the `with` block ends, on every path.
 
 A leftover `-review-tmp` from a killed run is cleared only if it holds what this module makes (a registered worktree
 and its own scratch folders, holding only the files review.py writes there); anything else stops the run with the
@@ -18,6 +19,7 @@ come back unquoted. Symlinks are never read: their target could be any file on t
 import os
 import shutil
 import subprocess
+import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -30,7 +32,7 @@ SCRATCH = {"scan": {"change.diff"}}
 @dataclass
 class Change:
     diff: str  # what is reviewed: `git diff --binary --no-renames`
-    files: dict[str, str]  # path -> full new text, for every changed file that still exists and is text
+    files: dict[str, str]  # path -> new text of every changed file still there (not UTF-8: read as latin-1)
     tmp: Path
     checkout: Path
 
@@ -58,14 +60,13 @@ def _registered(repo: Path, path: Path) -> bool:
 
 def _remove_worktree(repo: Path, checkout: Path) -> None:
     if _registered(repo, checkout):
-        _git(repo, "worktree", "remove", "--force", str(checkout))
-    _git(repo, "worktree", "prune")
+        _git(repo, "worktree", "remove", "--force", str(checkout))  # also when its folder is gone; no repo-wide prune
 
 
 def _clear_stale(repo: Path, tmp: Path) -> None:
+    _remove_worktree(repo, tmp / "checkout")  # first: a registration can outlive its folder
     if not tmp.exists():
         return
-    _remove_worktree(repo, tmp / "checkout")
     unknown = []
     for p in tmp.iterdir():
         if p.name not in SCRATCH or not p.is_dir() or p.is_symlink():
@@ -87,12 +88,10 @@ def _text_files(checkout: Path, paths: list[str]) -> dict[str, str]:
         if f.is_symlink() or not f.is_file():
             continue  # a symlink (its target could be anything) or deleted by the change
         data = f.read_bytes()
-        if b"\0" in data:
-            continue  # binary
         try:
             files[path] = data.decode("utf-8")
         except UnicodeDecodeError:
-            continue
+            files[path] = data.decode("latin-1")  # binary or another encoding: CodeRabbit can still read it
     return files
 
 
@@ -135,7 +134,10 @@ def _prepared(repo: Path, base: str | None) -> Iterator[Change]:
     else:
         commit = _git(repo, "rev-parse", "HEAD").decode().strip()
         target = _git(repo, "write-tree").decode().strip()  # the index, frozen: later staging can't change the run
-    diff_args = ["diff", "--binary", "--no-renames", commit, target]
+    # the plain patch whatever the user's git settings: no external diff, no text converters (Git for Windows maps
+    # *.pdf, *.docx... to one), no colour, the a/ b/ prefixes `git apply` expects
+    plain = ["--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/"]
+    diff_args = ["diff", "--binary", "--no-renames", *plain, commit, target]
     raw = _git(repo, *diff_args)
     if not raw.strip():
         raise NothingToReview("nothing to review: " + ("the branch equals its base" if base else "nothing staged"))
@@ -153,5 +155,8 @@ def _prepared(repo: Path, base: str | None) -> Iterator[Change]:
         _git(checkout, "apply", "--index", "--binary", stdin=raw)
         yield Change(raw.decode("utf-8", "replace"), _text_files(checkout, paths), tmp, checkout)
     finally:
-        _remove_worktree(repo, checkout)
+        try:
+            _remove_worktree(repo, checkout)
+        except (subprocess.CalledProcessError, OSError) as e:  # the review is done: warn, the next run clears it
+            print(f"review: could not remove {checkout} ({e}); the next run clears it", file=sys.stderr)
         shutil.rmtree(tmp, ignore_errors=True)

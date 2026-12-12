@@ -21,8 +21,10 @@ python ../coresoftware-devtools/review/review.py stats
 
 1. **A clean checkout.** `checkout.py` makes `../<repo>-review-tmp/checkout`: a detached git worktree at HEAD (or at
    the merge base for `--base`), sparse, so only the changed files are there, with the change applied and staged.
-   Unstaged edits, ignored files (`config.local.toml`), untracked files (logs) and unchanged files are not in it, so a
-   reviewer can't send them. The folder is removed when the run ends, also after an error. The change and its file
+   Unstaged edits, ignored files (`config.local.toml`), untracked files (logs) and unchanged files are not in its
+   folder. It is still a linked worktree, so git run inside it reaches the whole history (see Known gaps).
+   Every changed file is scanned in step 2, binary or not UTF-8 included, since CodeRabbit can read all of them.
+   The diff ignores your git settings (no text converters, colour or custom prefixes). The folder is removed when the run ends, also after an error. The change and its file
    list come from one snapshot of the index (`git write-tree`), paths are read with `-z` (non-ASCII names stay
    unquoted), and symlinks are never read. One run per repo at a time: a second one stops with "another review is
    running" (an OS lock in the repo's git folder, freed if the process dies). A leftover folder from a killed run is
@@ -80,6 +82,12 @@ API.
 ## Known gaps
 
 - Whether CodeRabbit sends its working directory's path is unknown (no after-send check is possible).
+- The checkout is a linked worktree: git run inside it can read every commit, every local branch (unpushed ones too),
+  commit messages and the remote's address. CodeRabbit runs git there; in the 2026-12-11 probe and first run it
+  reviewed only the change, and nothing stops it reading more. Accepted by Brent 2026-12-12 as a minor risk (a
+  well-established service that behaved). The fix, if wanted: build the checkout as a fresh `git init` repo holding
+  only the base versions of the changed files, then apply the change; nothing else is there to read.
+- Sparse-checkout in a worktree turns on `extensions.worktreeConfig` in the repo's shared config (left in place).
 - Free model policies can change without notice.
 - CodeRabbit runs inside the checkout: if a change adds a symlink, it could open the linked file (not yet refused).
 - The verification subagent is also Claude: it removes anchoring on Claude's verdict, not blind spots Claude models

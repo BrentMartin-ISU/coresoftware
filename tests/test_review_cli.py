@@ -2,7 +2,9 @@
 The reviewers are never started: a fake runner stands in (a .cmd shim would let cmd.exe read the prompt's | and <)."""
 
 import importlib.util
+import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -107,3 +109,38 @@ def test_verdict_report_stats_commands(repo: Path, tmp_path: Path, tools: Path, 
     assert "rejected coderabbit-1" in capsys.readouterr().out
     assert review.main(["stats"], runs_root=runs) == 0
     assert "runs: 1" in capsys.readouterr().out
+
+
+def test_private_text_in_a_non_utf8_file_stops(repo: Path, tmp_path: Path, tools: Path):
+    """The private line is far from the change, so only the whole-file scan can see it."""
+    lines = ["// C:/Users/someone.HOST/x é", *[f"int v{i} = {i};" for i in range(30)]]
+    (repo / "old.cc").write_bytes(("\n".join(lines) + "\n").encode("latin-1"))
+    git(repo, "add", "old.cc")
+    git(repo, "commit", "-qm", "latin-1 file", "--no-verify")
+    (repo / "old.cc").write_bytes(("\n".join(lines[:-1] + ["int last = 1;"]) + "\n").encode("latin-1"))
+    git(repo, "add", "old.cc")
+    fake = Fake()
+    assert run(repo, tmp_path, fake) == (1, None)
+    assert fake.calls == []
+
+
+def test_report_prints_non_ascii_when_piped(repo: Path, tmp_path: Path, tools: Path):
+    """Claude runs it with stdout piped (cp1252 on Windows): an arrow in a comment must not crash the report."""
+    staged(repo)
+    _, run_dir = run(repo, tmp_path, Fake())
+    found = (run_dir / "findings.jsonl").read_text(encoding="utf-8").replace('"title": "', '"title": "→ ', 1)
+    (run_dir / "findings.jsonl").write_text(found, encoding="utf-8")
+    code = (
+        "import importlib.util, sys; s = importlib.util.spec_from_file_location('r', sys.argv[1]); "
+        "m = importlib.util.module_from_spec(s); s.loader.exec_module(m); "
+        "sys.exit(m.main(['report', sys.argv[2]], runs_root=sys.argv[3]))"
+    )
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONIOENCODING", "PYTHONUTF8")}
+    script = FIXTURES.parent.parent / "review" / "review.py"
+    p = subprocess.run(
+        [sys.executable, "-c", code, str(script), run_dir.name, str(tmp_path / "runs")],
+        capture_output=True,
+        env=env,
+    )
+    assert p.returncode == 0, p.stderr.decode("utf-8", "replace")
+    assert "→" in p.stdout.decode("utf-8")

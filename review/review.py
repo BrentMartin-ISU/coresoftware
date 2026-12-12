@@ -122,6 +122,9 @@ def run_review(
 
 
 def main(argv: list[str], runs_root: str | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):  # piped on Windows they default to cp1252; comments hold arrows, emoji
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     runs = Path(runs_root) if runs_root else RUNS
     if argv and argv[0] in ("verdict", "report", "stats"):
         p = argparse.ArgumentParser(prog="review.py")

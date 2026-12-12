@@ -1,6 +1,7 @@
 """review/checkout.py: the clean sparse temporary checkout every reviewer's change comes from — the staged change (or
 a branch against its base) and nothing else: no unstaged edits, no ignored or untracked files, no unchanged files."""
 
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -124,7 +125,7 @@ def test_rename_delete_binary(repo: Path):
     (repo / "bin.dat").write_bytes(b"\x00\x01\x02\xff")
     git(repo, "add", "bin.dat")
     with prepared(repo, None) as change:
-        assert sorted(change.files) == ["c.txt"]
+        assert sorted(change.files) == ["bin.dat", "c.txt"]  # binary too: it is in the checkout CodeRabbit reads
         assert (change.checkout / "c.txt").is_file()
         assert not (change.checkout / "a.txt").exists() and not (change.checkout / "b.txt").exists()
         assert (change.checkout / "bin.dat").read_bytes() == b"\x00\x01\x02\xff"
@@ -211,3 +212,75 @@ def test_symlink_not_read(repo: Path, tmp_path: Path):
     git(repo, "add", "link.txt")
     with prepared(repo, None) as change:
         assert "link.txt" not in change.files
+
+
+def test_diff_ignores_user_diff_settings(repo: Path):
+    """noprefix and forced colour change git diff's output: the patch must still apply."""
+    git(repo, "config", "diff.noprefix", "true")
+    git(repo, "config", "color.diff", "always")
+    edit(repo, K, "int n = 0;", "int n = 1;")
+    git(repo, "add", K)
+    with prepared(repo, None) as change:
+        assert "+++ b/" in change.diff and "\x1b[" not in change.diff
+        assert "int n = 1;" in (change.checkout / K).read_text()
+
+
+def test_diff_ignores_textconv(repo: Path):
+    """Git for Windows maps *.pdf, *.docx... to a text converter: the patch must be the real bytes."""
+    (repo / ".gitattributes").write_text("*.txt diff=conv\n", newline="\n")
+    (repo / "notes.txt").write_text("b\na\n", newline="\n")
+    git(repo, "config", "diff.conv.textconv", "sort")
+    git(repo, "add", ".gitattributes", "notes.txt")
+    git(repo, "commit", "-qm", "notes", "--no-verify")
+    (repo / "notes.txt").write_text("c\na\n", newline="\n")
+    git(repo, "add", "notes.txt")
+    with prepared(repo, None) as change:
+        assert (change.checkout / "notes.txt").read_bytes() == b"c\na\n"
+
+
+def test_every_changed_file_is_scanned(repo: Path):
+    """CodeRabbit can read every file in the checkout, so every changed file is in what the gate scans."""
+    (repo / "old.cc").write_bytes("// café\nint x = 0;\n".encode("latin-1"))
+    (repo / "blob.dat").write_bytes(b"\x00\x01C:/Users/x\xff")
+    git(repo, "add", "old.cc", "blob.dat")
+    with prepared(repo, None) as change:
+        assert change.files["old.cc"] == "// café\nint x = 0;\n"
+        assert "C:/Users/x" in change.files["blob.dat"]
+
+
+def test_other_worktrees_left_alone(repo: Path, tmp_path: Path):
+    """No repo-wide prune: another worktree whose folder is out of sight keeps its registration (and its index)."""
+    other = tmp_path / "gone-wt"
+    git(repo, "worktree", "add", "-q", "--detach", str(other), "HEAD")
+    shutil.rmtree(other)
+    edit(repo, K, "int n = 0;", "int n = 1;")
+    git(repo, "add", K)
+    with prepared(repo, None):
+        pass
+    assert "gone-wt" in git(repo, "worktree", "list", "--porcelain")
+
+
+def test_cleanup_failure_only_warns(repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture):
+    """A finished review must not be lost because removing the checkout failed; the next run clears it."""
+
+    def stuck(repo: Path, checkout: Path) -> None:
+        if checkout.exists():  # only the end-of-run removal fails, as when a killed child still holds the folder
+            raise subprocess.CalledProcessError(1, ["git", "worktree", "remove"], stderr=b"in use")
+
+    edit(repo, K, "int n = 0;", "int n = 1;")
+    git(repo, "add", K)
+    monkeypatch.setattr(checkout, "_remove_worktree", stuck)
+    with prepared(repo, None):
+        pass
+    assert "could not remove" in capsys.readouterr().err
+
+
+def test_registered_checkout_with_folder_gone(repo: Path):
+    """A killed run whose temp folder was deleted by hand leaves our registration behind: cleared, not refused."""
+    git(repo, "worktree", "add", "-q", "--detach", str(tmp_of(repo) / "checkout"), "HEAD")
+    shutil.rmtree(tmp_of(repo))
+    edit(repo, K, "int n = 0;", "int n = 1;")
+    git(repo, "add", K)
+    with prepared(repo, None) as change:
+        assert "+  int n = 1;" in change.diff
+    assert worktrees(repo) == 1
