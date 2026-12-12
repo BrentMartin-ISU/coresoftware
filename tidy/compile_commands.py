@@ -42,10 +42,13 @@ def compile_args(repo: Path, file: str, env: Mapping[str, str], fwd: Path) -> li
     gxx = shutil.which("g++", path=env["PATH"])
     if gxx is None:
         raise RuntimeError("no g++ on the stack's PATH")
+    clangxx = shutil.which("clang++", path=env["PATH"])
+    if clangxx is None:
+        raise RuntimeError("no clang++ on the stack's PATH")
     gcc_root = Path(gxx).parent.parent
     directory = file.rsplit("/", 1)[0] if "/" in file else "."
     return [
-        "clang++",
+        clangxx,  # the full path: tools that run the compiler (SonarQube) can't find a bare name outside the stack
         "-c",
         file,
         *CI_FLAGS,

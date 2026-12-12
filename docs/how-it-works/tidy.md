@@ -26,7 +26,7 @@ standard way to hand them over is a `compile_commands.json` file, a list with on
 
 ```json
 {"directory": "/mnt/c/.../coresoftware", "file": "offline/packages/KFParticle_sPHENIX/KFParticle_DST.cc",
- "arguments": ["clang++", "-c", "...", "-Wall", "-Werror", "...", "-isystem", ".../include"]}
+ "arguments": [".../utils/bin/clang++", "-c", "...", "-Wall", "-Werror", "...", "-isystem", ".../include"]}
 ```
 
 A build system normally writes it. We don't build coresoftware locally, so `tidy/compile_commands.py` writes it
@@ -42,7 +42,10 @@ forwarding headers for includes whose installed path differs from the repo path,
 `calotrigger/TriggerAnalyzer.h`. They make those includes find the file in your checkout, which holds the change
 under test, and not the release's copy.
 
-clangd (VS Code's C++ language server) reads the same file format, if you ever want CI-accurate squiggles.
+The compiler is written as the stack's full `clang++` path: SonarQube for IDE runs it to learn its built-in defines,
+and outside the stack a bare `clang++` isn't found (it skips the file: "Provided compiler is not compatible").
+SonarQube (`sonarlint.pathToCompileCommands` in the WSL remote settings) and clangd (VS Code's C++ language server)
+read this file, for CI-accurate squiggles.
 
 ## The push check
 

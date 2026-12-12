@@ -14,18 +14,19 @@ KFP_CC = "offline/packages/KFParticle_sPHENIX/A.cc"
 
 @pytest.fixture
 def env(tmp_path: Path) -> dict[str, str]:
-    """A fake stack environment whose PATH holds a g++ (named for both Windows and Linux lookups)."""
+    """A fake stack environment whose PATH holds g++ and clang++ (named for both Windows and Linux lookups)."""
     gcc_bin = tmp_path / "gcc" / "bin"
     gcc_bin.mkdir(parents=True)
-    for name in ("g++", "g++.exe"):
+    for name in ("g++", "g++.exe", "clang++", "clang++.exe"):
         (gcc_bin / name).write_text("")
     return {"OFFLINE_MAIN": "/o", "ROOTSYS": "/rs", "OPT_SPHENIX": "/os", "PATH": str(gcc_bin)}
 
 
 def test_flags_in_ci_order(env, tmp_path):
     fwd = tmp_path / "fwd"
-    assert cc.compile_args(Path("/r"), KFP_CC, env, fwd) == [
-        "clang++",
+    args = cc.compile_args(Path("/r"), KFP_CC, env, fwd)
+    assert Path(args[0]).parent == tmp_path / "gcc" / "bin" and Path(args[0]).name.startswith("clang++")
+    assert args[1:] == [
         "-c",
         KFP_CC,
         "-Wall",
@@ -53,6 +54,19 @@ def test_flags_in_ci_order(env, tmp_path):
     ]
 
 
+def test_compiler_is_a_full_path(env, tmp_path):
+    """SonarQube runs the entry's compiler to learn its defines; outside the stack a bare clang++ isn't found."""
+    args = cc.compile_args(Path("/r"), KFP_CC, env, tmp_path / "fwd")
+    assert Path(args[0]).is_absolute()
+
+
+def test_no_clang_on_the_stack(env, tmp_path):
+    for name in ("clang++", "clang++.exe"):
+        (tmp_path / "gcc" / "bin" / name).unlink()
+    with pytest.raises(RuntimeError, match="no clang"):
+        cc.compile_args(Path("/r"), KFP_CC, env, tmp_path / "fwd")
+
+
 def test_fwd_headers_point_into_the_checkout(tmp_path):
     repo, fwd = tmp_path / "coresoftware", tmp_path / "fwd"
     cc.write_fwd(repo, fwd)
@@ -78,7 +92,7 @@ def test_write_makes_one_entry_per_file(env, tmp_path, monkeypatch):
     folder = cc.write(repo, files, env)
     entries = json.loads((folder / "compile_commands.json").read_text())
     assert [e["file"] for e in entries] == files
-    assert all(e["directory"] == str(repo) and e["arguments"][0] == "clang++" for e in entries)
+    assert all(e["directory"] == str(repo) and Path(e["arguments"][0]).is_absolute() for e in entries)
     assert (folder / "fwd" / "dedxfitter" / "bethe_bloch.h").is_file()
 
 
