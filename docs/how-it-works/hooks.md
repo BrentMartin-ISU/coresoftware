@@ -13,8 +13,11 @@ before it pushes. If the program exits non-zero, git stops. We no longer write t
 | | `final-newline` | finds staged text files that don't end with a newline | yes |
 | | `project-rules` | R1–R3 (KFParticle) and R5 (private names) on **added** lines | yes |
 | | `clang-format-warn` | shows what clang-format would change on the changed lines; silent while finishing a merge (upstream's format is not ours to fix) | no, warns only |
+| | `ruff-check` | ruff on staged dev-tools Python (`hooks/`, `tidy/`, `kfpcheck/`, `tests/`): unused names, likely bugs, import order | yes |
+| | `ruff-format` | ruff's formatter on the same files; it rewrites them, so add them again and commit | yes, after fixing |
 | after the message is written | `no-pr-refs` | finds `#123`, `owner/repo#123`, `GH-123`, pull/issue links | yes |
 | `git push` | `tidy-changed` | clang-tidy (CI flags, in WSL) on the lines the branch changed; see `tidy.md` | yes |
+| | `pip-audit` | known vulnerabilities in dev-tools' pinned dependencies (`requirements-*.txt`); only when the push changes dev-tools files | yes; warns only when offline |
 
 The push check is described in its own note, `tidy.md`.
 
@@ -28,6 +31,10 @@ The push check is described in its own note, `tidy.md`.
   computer name, read at run time. The committed files contain none of them.
 - clang-format: `hooks/clang_format_warn.py`, which calls `git-clang-format --staged` from `.venv`. The version is
   pinned (20.1.8, the same LLVM as the sPHENIX stack) in `requirements-hooks.txt`.
+- ruff: `hooks/ruff_hook.py`, which runs ruff from `.venv` with `ruff.toml` (line length 120; rules F, B, I and
+  RUF059). The ruff hooks match only dev-tools' folders, so coresoftware's own Python is never touched.
+- pip-audit: `hooks/pip_audit_check.py`, which runs pip-audit from `.venv` on both requirements files. It needs the
+  network (the vulnerability database is online); without an answer it warns and lets the push go.
 - Tests: `tests/` (pytest). `tests/test_precommit_e2e.py` makes a throwaway repository, installs the hooks and
   commits into it, so it tests the hooks the way git runs them.
 
