@@ -119,5 +119,53 @@ def test_status_real():
     print(p.stdout)
     assert p.returncode == 0, p.stderr
     kinds = [x.split(":")[0] for x in p.stdout.splitlines() if not x.startswith(" ")]
-    assert kinds == ["setup", "running", "last run", "builds", "releases"], p.stdout
+    assert kinds == ["setup", "running", "last run", "builds", "releases", "inventory"], p.stdout
     assert p.stdout.splitlines()[0].endswith(" mounted")
+
+
+def test_venv_extras(tmp_path):
+    site = tmp_path / "lib" / "python3.14" / "site-packages"
+    for d in ["Foo_Bar-1.0.dist-info", "pip-25.0.dist-info", "pytest-9.2.0.dist-info"]:
+        (site / d).mkdir(parents=True)
+    req = tmp_path / "req.txt"
+    req.write_text("# pinned\nfoo-bar==1.0 --hash=sha256:aa\npytest==9.2.0 --hash=sha256:bb\n")
+    assert status.venv_extras(tmp_path, req) == []
+    (site / "Extra_Thing-2.0.dist-info").mkdir()
+    assert status.venv_extras(tmp_path, req) == ["extra-thing"]
+
+
+def test_apt_added():
+    log = (
+        "2026-08-27 14:10:49 install bash:amd64 <none> 5.2\n"  # the distribution's setup: the log's first day
+        "2026-08-27 14:12:25 install wget:amd64 <none> 1.25\n"
+        "2026-12-02 15:49:58 install cvmfs:amd64 <none> 2.14\n"  # dev-tools needs it
+        "2026-12-02 15:49:58 install libfoo:amd64 <none> 1\n"  # a dependency (not manual)
+        "2026-12-02 15:53:40 install valgrind:amd64 <none> 3.26\n"
+        "2026-12-02 15:53:40 status installed vim:amd64 2\n"
+    )
+    assert status.apt_added(["bash", "cvmfs", "valgrind", "vim", "wget"], log) == ["valgrind"]
+
+
+def test_apt_added_foreign_architecture():
+    # apt-mark prints a foreign package with its architecture; dpkg's log line is matched by name
+    log = "2026-08-27 14:10:49 install bash:amd64 <none> 5.2\n2026-12-02 15:53:40 install wine32:i386 <none> 9\n"
+    assert status.apt_added(["bash", "wine32:i386", "cvmfs:amd64"], log) == ["wine32:i386"]
+
+
+def test_inventory_line(tmp_path, monkeypatch):
+    monkeypatch.setattr(status, "venv_extras", lambda venv, req: ["x"])
+    monkeypatch.setattr(status, "_apt", lambda: (["wget"], ""))
+    monkeypatch.setattr(status, "apt_added", lambda manual, log: manual)
+    (tmp_path / "kfpcheck-test-abc").mkdir()
+    (tmp_path / ".cache" / "pip").mkdir(parents=True)
+    (tmp_path / ".cache" / "pip" / "f").write_bytes(b"0" * 3 * 2**20)
+    monkeypatch.setattr(status.Path, "home", lambda: tmp_path)
+    assert status.inventory_line() == (
+        "inventory: venv packages not pinned: x; apt packages added by hand, not used by dev-tools: wget; "
+        "leftover test folders: 1; pip cache 3MiB"
+    )
+
+
+def test_report_has_inventory(machine, monkeypatch):
+    monkeypatch.setattr(status, "inventory_line", lambda: "inventory: stub")
+    assert "inventory: stub" in status.report()

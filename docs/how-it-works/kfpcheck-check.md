@@ -176,6 +176,7 @@ builds: 2 in ~/kfpcheck/builds
   base-ana.590-9cbe2f5…: complete, 24MiB, 0 days old
   new: complete, 24MiB, 0 days old
 releases: pinned ana.590 (complete), newest complete: ana.587 ana.588 ana.589 ana.590 ana.591
+inventory: venv packages not pinned: none; apt packages added by hand, not used by dev-tools: none; leftover test folders: 0; pip cache 2MiB
 ```
 
 - **running** names the pid that holds the lock, any `kfpcheck-*`
@@ -186,3 +187,13 @@ releases: pinned ana.590 (complete), newest complete: ana.587 ana.588 ana.589 an
   `incomplete` and is rebuilt by the next check.
 - **releases** is what you could move the pin (`SPHENIX_RELEASE` in `config.local.toml`) to. A release without
   `lib64` is still being installed on CVMFS, so it doesn't count as complete.
+- **inventory** shows what is installed but unused, so dead weight shows up without a search:
+  - packages in `~/kfpcheck/venv` that `requirements-wsl.txt` doesn't pin;
+  - apt packages someone asked for after Ubuntu's own setup (the first day in dpkg's log) that dev-tools doesn't
+    need. dev-tools needs install's packages (lsb-release, fuse3, autofs, cvmfs, cvmfs-release, apptainer) and
+    python3-venv;
+  - `~/kfpcheck-test-*` folders a stopped test left behind;
+  - the pip cache.
+
+  The Windows side has the matching check as a test: `test_venv_has_only_pinned_packages` fails when `.venv` holds
+  a package `requirements-hooks.txt` doesn't pin.

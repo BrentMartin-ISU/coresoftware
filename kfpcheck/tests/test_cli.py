@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -13,16 +14,33 @@ from kfpcheck.errors import Fail
 from kfpcheck.tests.test_lock import ROOT, TRY_LOCK
 
 
+@contextmanager
+def scratch_work():
+    """A work folder on disk (/tmp is RAM, too small), removed on the way out even if setup fails."""
+    work = Path(tempfile.mkdtemp(prefix="kfpcheck-test-", dir=Path.home()))
+    try:
+        yield work
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def test_scratch_work_removed_when_setup_fails():
+    """A fixture that fails after making its folder must not leave it in the home folder (15 did, 2026-12-11)."""
+    with pytest.raises(RuntimeError), scratch_work() as work:
+        assert work.is_dir()
+        raise RuntimeError("setup failed")
+    assert not work.exists()
+
+
 @pytest.fixture(autouse=True)
 def private_paths(tmp_path, monkeypatch):
     """The real work folder, RAM area and lock are never touched: a check may be running, and run folders hold
     real logs that preflight would prune."""
-    work = Path(tempfile.mkdtemp(prefix="kfpcheck-test-", dir=Path.home()))  # on disk: /tmp is RAM, too small
-    monkeypatch.setattr(config, "WORK", work)  # for the free-space check
-    monkeypatch.setattr(config, "SHM", tmp_path / "shm")
-    monkeypatch.setattr(config, "LOCK", tmp_path / "check.lock")
-    yield
-    shutil.rmtree(work)
+    with scratch_work() as work:
+        monkeypatch.setattr(config, "WORK", work)  # for the free-space check
+        monkeypatch.setattr(config, "SHM", tmp_path / "shm")
+        monkeypatch.setattr(config, "LOCK", tmp_path / "check.lock")
+        yield
 
 
 @pytest.mark.parametrize(

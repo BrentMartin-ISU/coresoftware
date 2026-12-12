@@ -1,6 +1,7 @@
 """ruff (lint + format) and pip-audit for dev-tools' own Python: the config, the hook scripts, and a clean repo."""
 
 import json
+import re
 import subprocess
 import tomllib
 from pathlib import Path
@@ -53,3 +54,16 @@ def test_audit_unreachable_warns_only():
 def test_audit_skipped_package_warns():
     code, lines = pip_audit_check.classify(report({"name": "a", "skip_reason": "not on PyPI"}))
     assert code == 0 and lines == ["pip-audit: WARNING a not checked: not on PyPI"]
+
+
+def test_venv_has_only_pinned_packages():
+    """Nothing in .venv that requirements-hooks.txt doesn't pin: installed-but-unused tools show up here."""
+
+    def norm(name: str) -> str:
+        return re.sub(r"[-_.]+", "-", name).lower()
+
+    req = (DEVTOOLS / "requirements-hooks.txt").read_text(encoding="utf-8").splitlines()
+    pinned = {norm(line.split("==")[0]) for line in req if line and not line.startswith("#")}
+    site = DEVTOOLS / ".venv" / "Lib" / "site-packages"
+    installed = {norm(d.name.split("-")[0]) for d in site.glob("*.dist-info")}
+    assert installed - pinned == set()

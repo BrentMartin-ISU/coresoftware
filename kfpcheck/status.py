@@ -1,8 +1,10 @@
 """kfpcheck status: the setup, what is running, how the last check ended, the cached builds and the releases one
-could pin. It only reads: it never takes the lock (a check starting at that moment would be refused), stops a
+could pin, and an inventory of what is installed but unused. It only reads: it never takes the lock (a check starting at that moment would be refused), stops a
 scope or touches the RAM area, so it is safe while a check runs.
 """
 
+import glob
+import gzip
 import os
 import re
 import subprocess
@@ -14,6 +16,9 @@ from kfpcheck import build, compare, config, jobs
 JOB_PROCESSES = r"root\.exe|Fun4All_HF|run_job\.sh|squashfuse_ll|starter"  # the old list_jobs.sh pattern
 NEWEST = 5
 ANA = re.compile(r"ana\.(\d+)")
+# the apt packages dev-tools needs: install.py's, plus python3-venv for the harness's own venv
+APT_NEEDED = {"lsb-release", "fuse3", "autofs", "cvmfs", "cvmfs-release", "apptainer", "python3-venv"}
+DPKG_INSTALL = re.compile(r"^(\S+) \S+ install (\S+?)(?::\S+)? <none> ", re.M)
 
 
 def _first_line(argv: list[str]) -> str:
@@ -122,5 +127,58 @@ def releases_line() -> str:
     return f"releases: pinned {pinned} ({state}), newest complete: {' '.join(complete[-NEWEST:]) or 'none'}"
 
 
+def _norm(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def venv_extras(venv: Path, requirements: Path) -> list[str]:
+    """Packages in the venv that the requirements file doesn't pin (pip itself comes with every venv)."""
+    lines = requirements.read_text(encoding="utf-8").splitlines() if requirements.is_file() else []
+    pinned = {_norm(x.split("==")[0]) for x in lines if x.strip() and not x.startswith("#")} | {"pip"}
+    found = {_norm(d.name.split("-")[0]) for d in venv.glob("lib/python3*/site-packages/*.dist-info")}
+    return sorted(found - pinned)
+
+
+def apt_added(manual: list[str], dpkg_log: str) -> list[str]:
+    """Packages someone asked apt for (manual) after the distribution was set up, that dev-tools doesn't need.
+    The log's first day is taken as the setup (if the log no longer reaches back that far, that day is missed)."""
+    installs = DPKG_INSTALL.findall(dpkg_log)
+    setup_day = min((day for day, _ in installs), default="")
+    installed_later = {name for day, name in installs if day != setup_day}
+    name = lambda p: p.split(":")[0]  # noqa: E731  apt-mark keeps a foreign package's architecture (wine32:i386)
+    return sorted(p for p in manual if name(p) in installed_later and name(p) not in APT_NEEDED)
+
+
+def _apt() -> tuple[list[str], str]:
+    try:
+        manual = subprocess.run(["apt-mark", "showmanual"], capture_output=True, text=True, timeout=20).stdout.split()
+    except (OSError, subprocess.TimeoutExpired):
+        manual = []
+    log = []
+    for f in sorted(glob.glob("/var/log/dpkg.log*")):
+        try:
+            opener = gzip.open if f.endswith(".gz") else open
+            with opener(f, "rt", errors="replace") as fh:
+                log.append(fh.read())
+        except OSError:
+            pass
+    return manual, "".join(log)
+
+
+def inventory_line() -> str:
+    """What is installed but unused: unpinned venv packages, apt packages added by hand that dev-tools doesn't need,
+    test folders a stopped test left in the home folder, and the pip cache."""
+    home = Path.home()
+    extras = venv_extras(config.WORK / "venv", config.PACKAGE.parent / "requirements-wsl.txt")
+    apt = apt_added(*_apt())
+    leftovers = len(list(home.glob("kfpcheck-test-*")))
+    cache = _size(home / ".cache" / "pip") / 2**20
+    return (
+        f"inventory: venv packages not pinned: {', '.join(extras) or 'none'}; "
+        f"apt packages added by hand, not used by dev-tools: {', '.join(apt) or 'none'}; "
+        f"leftover test folders: {leftovers}; pip cache {cache:.0f}MiB"
+    )
+
+
 def report() -> list[str]:
-    return [setup_line(), running_line(), last_run_line(), *build_lines(), releases_line()]
+    return [setup_line(), running_line(), last_run_line(), *build_lines(), releases_line(), inventory_line()]
