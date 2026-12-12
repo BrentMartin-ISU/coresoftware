@@ -1,0 +1,3 @@
+# constructed 2026-12-11 (no real quota output yet): a run cut off by the free tier's 3 reviews/hour limit
+{"type": "review_context", "reviewType": "uncommitted", "workingDirectory": "C:/Users/someone/repo"}
+{"type": "error", "message": "Rate limit exceeded: 3 reviews per hour on the free plan. Try again later."}

@@ -14,7 +14,7 @@ before it pushes. If the program exits non-zero, git stops. We no longer write t
 | | `project-rules` | R1–R3 (KFParticle) and R5 (private names) on **added** lines | yes |
 | | `clang-format-warn` | shows what clang-format would change on the changed lines; silent while finishing a merge (upstream's format is not ours to fix) | no, warns only |
 | | `secrets` | detect-secrets on every staged file (coresoftware and dev-tools): keys, tokens, passwords, random-looking strings; silent while finishing a merge | yes |
-| | `ruff-check` | ruff on staged dev-tools Python (`hooks/`, `tidy/`, `kfpcheck/`, `tests/`): unused names, likely bugs, import order | yes |
+| | `ruff-check` | ruff on staged dev-tools Python (`hooks/`, `tidy/`, `kfpcheck/`, `review/`, `tests/`): unused names, likely bugs, import order | yes |
 | | `ruff-format` | ruff's formatter on the same files; it rewrites them, so add them again and commit | yes, after fixing |
 | after the message is written | `no-pr-refs` | finds `#123`, `owner/repo#123`, `GH-123`, pull/issue links | yes |
 | `git push` | `tidy-changed` | clang-tidy (CI flags, in WSL) on the lines the branch changed; see `tidy.md` | yes |

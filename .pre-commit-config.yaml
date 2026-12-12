@@ -41,12 +41,12 @@ repos:
         name: ruff check on dev-tools Python (unused names, likely bugs, import order)
         language: unsupported
         entry: python ../coresoftware-devtools/hooks/ruff_hook.py check
-        files: ^(hooks|tidy|kfpcheck|tests)/.*\.py$
+        files: ^(hooks|tidy|kfpcheck|tests|review)/.*\.py$
       - id: ruff-format
         name: ruff format on dev-tools Python (rewrites the files; add them again)
         language: unsupported
         entry: python ../coresoftware-devtools/hooks/ruff_hook.py format
-        files: ^(hooks|tidy|kfpcheck|tests)/.*\.py$
+        files: ^(hooks|tidy|kfpcheck|tests|review)/.*\.py$
       - id: no-pr-refs
         name: no PR or issue references in the message (GitHub links them permanently; write "PR 4554" or the title)
         language: pygrep

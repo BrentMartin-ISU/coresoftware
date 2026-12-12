@@ -7,6 +7,7 @@ It holds tools only: no data, no outputs, no results.
 | Folder | What |
 |---|---|
 | `hooks/` | git hooks that run CI's cheap checks before a commit or push, through [pre-commit](https://pre-commit.com) (`.pre-commit-config.yaml`; see `hooks/README.md` and `docs/how-it-works/hooks.md`) |
+| `review/` | outside AI reviewers (today CodeRabbit) on one change, private content kept back; Claude verifies the findings (see `docs/how-it-works/review.md`) |
 | `tests/` | pytest tests for the hooks: `.venv/Scripts/python -m pytest -q` |
 | `tidy/` | clang-tidy as CI runs it: `compile_commands.json` with the CI job's flags and the stack's `run-clang-tidy` (LLVM 20), in WSL on the release headers from CVMFS; no sPHENIX build. Used by the push hook and the VS Code task (see `docs/how-it-works/tidy.md`) |
 | `vscode/` | `tasks.json`, a template for `coresoftware/.vscode/`: the KFP check, clang-tidy into the Problems panel, the tests |

@@ -9,4 +9,5 @@ select = ["F", "B", "I", "RUF059"]
 
 [lint.isort]
 known-first-party = ["kfpcheck", "devtools_config", "rules", "conftest", "stack", "compile_commands", "tidy",
-                     "pre_push", "clang_format_warn", "pip_audit_check", "ruff_hook"]
+                     "pre_push", "clang_format_warn", "pip_audit_check", "ruff_hook", "secrets_hook",
+                     "findings", "privacy", "checkout", "coderabbit", "review"]
