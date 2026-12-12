@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from kfpcheck import build, check, compare, conditions, config, jobs, repo, scenarios
+from kfpcheck import check, compare, config, jobs, scenarios
+from kfpcheck.tests import builds
 
 LOADED = "KFPCHECK_SCENARIO loaded /x/zz.C\n"
 EVENT = "Fun4AllServer::run - processing event {} from run 1\n"
@@ -195,27 +196,11 @@ def test_no_scenarios_found_fails(env, monkeypatch):
 
 # ---- slow: the real scenarios on the new build
 
-def new_prefix(log: Path) -> Path:
-    """The new build, built from the working tree when it is missing (a failed-build test before this one removes
-    it; the old harness's build cannot be used: the jobs may not bind its folder)."""
-    if not (build.NEW_PREFIX / compare.LIB).is_file():
-        src = jobs.shmdir("src-new")
-        try:
-            repo.export_new(src)
-            assert build.build(src, build.NEW_PREFIX, log), log.read_text()[-2000:]
-        finally:
-            jobs.remove_tree(src)
-    print(f"scenarios on {build.NEW_PREFIX}")
-    return build.NEW_PREFIX
-
-
 @pytest.mark.slow
 def test_real_scenarios(tmp_path):
-    from kfpcheck.tests.test_check import seed_table
-    seed_table()
     run = tmp_path / "run"
     run.mkdir()
-    table, prefix = conditions.table_path(), new_prefix(run / "build-new.log")
+    table, prefix = builds.table(), builds.new_prefix(run / "build-new.log")
     t0 = time.time()
     try:
         assert scenarios.run_all(prefix, table, run) == (6, 6, [])

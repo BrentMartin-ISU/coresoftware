@@ -2,7 +2,7 @@
 new side (rebuilt every check). A build runs build_kfp.sh in the container in its own scope, its build folder in
 RAM; it counts only if the library was installed, and a failed build leaves no prefix. A build that finished writes
 a marker file last, and only a prefix with that marker is "cached": a build stopped half-way (Ctrl+C during make
-install, kill -9) may leave the library without the rest, and is rebuilt. Pruning touches only base-* folders under the work folder, never the old harness's.
+install, kill -9) may leave the library without the rest, and is rebuilt. Pruning touches only base-* folders under the work folder.
 """
 import re
 import subprocess

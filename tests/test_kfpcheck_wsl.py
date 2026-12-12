@@ -42,7 +42,7 @@ def test_hup_by_killing_wsl_exe():
         for _ in range(30):
             gone = not sleeper_scopes().strip()
             ram = wsl("bash", "-c", 'ls -d /run/user/$(id -u)/kfpcheck/run /run/user/$(id -u)/kfpcheck/stage 2>/dev/null').stdout
-            lock = wsl("bash", "-c", 'flock -n ~/kfp_check/check.lock true && echo free').stdout
+            lock = wsl("bash", "-c", 'flock -n ~/kfpcheck/check.lock true && echo free').stdout
             if gone and not ram.strip() and lock.strip() == "free":
                 return
             time.sleep(1)

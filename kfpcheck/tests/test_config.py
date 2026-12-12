@@ -27,10 +27,10 @@ def test_values_read(tmp_path, monkeypatch):
     config.require(cfg, "dst", "kappa_csv")
 
 
-def test_paths_side_by_side():
+def test_paths():
     assert config.WORK == Path.home() / "kfpcheck"
     assert config.SHM.name == "kfpcheck" and str(config.SHM).startswith("/run/user/")
-    assert config.OLD_LOCK == Path.home() / "kfp_check" / "check.lock"
+    assert config.LOCK == config.WORK / "check.lock"
 
 
 @pytest.mark.parametrize("line", ["KFPCHECK_CDB_TIMESTAMP = 'abc'", "KFPCHECK_PROXY_PORT = 70000",

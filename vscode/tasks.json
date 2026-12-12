@@ -3,9 +3,9 @@
   "tasks": [
     {
       "label": "KFP check",
-      "detail": "the old harness (Claude outputs/kfp_check) until Part 3; options e.g. -Events 500 -Base 1a2b3c4, empty = full check",
+      "detail": "kfpcheck in WSL with the options you type, e.g. --events 500 --base 1a2b3c4; empty = full check",
       "type": "shell",
-      "command": "& '${workspaceFolder}/Claude outputs/kfp_check/check.ps1' ${input:checkOptions}",
+      "command": "wsl.exe -d Ubuntu --cd '${workspaceFolder}/../coresoftware-devtools' -- python3 -m kfpcheck check ${input:checkOptions}",
       "options": { "shell": { "executable": "powershell.exe", "args": ["-NoProfile", "-Command"] } },
       "problemMatcher": []
     },
@@ -13,7 +13,7 @@
       "label": "KFP check, quick",
       "detail": "50 events, no scenarios (performance grades flake on short runs)",
       "type": "shell",
-      "command": "& '${workspaceFolder}/Claude outputs/kfp_check/check.ps1' -Events 50 -NoScenarios",
+      "command": "wsl.exe -d Ubuntu --cd '${workspaceFolder}/../coresoftware-devtools' -- python3 -m kfpcheck check --events 50 --no-scenarios",
       "options": { "shell": { "executable": "powershell.exe", "args": ["-NoProfile", "-Command"] } },
       "problemMatcher": []
     },
@@ -21,7 +21,7 @@
       "label": "KFP check, refresh conditions",
       "detail": "full check, conditions table rebuilt first (needs the tunnel)",
       "type": "shell",
-      "command": "& '${workspaceFolder}/Claude outputs/kfp_check/check.ps1' -Refresh",
+      "command": "wsl.exe -d Ubuntu --cd '${workspaceFolder}/../coresoftware-devtools' -- python3 -m kfpcheck check --refresh",
       "options": { "shell": { "executable": "powershell.exe", "args": ["-NoProfile", "-Command"] } },
       "problemMatcher": []
     },
@@ -47,7 +47,7 @@
     {
       "id": "checkOptions",
       "type": "promptString",
-      "description": "check.ps1 options, e.g. -Events 500 -Base 1a2b3c4 -Offline (empty = full check)",
+      "description": "kfpcheck options, e.g. --events 500 --base 1a2b3c4 --offline (empty = full check)",
       "default": ""
     }
   ]

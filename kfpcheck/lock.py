@@ -1,4 +1,4 @@
-"""One check at a time: flock on the old harness's lock file, so the old and the new harness never run together.
+"""One check at a time: flock on the work folder's lock file.
 
 The descriptor is non-inheritable (Python's default, kept on purpose): a container or job started under the lock
 does not hold it, so a stray child cannot block the next check. Closing the descriptor releases the lock.
@@ -16,7 +16,7 @@ class Busy(Exception):
 
 class Lock:
     def __init__(self, path: Path | None = None):
-        self.path = Path(path) if path is not None else config.OLD_LOCK  # read now, so tests can point it away
+        self.path = Path(path) if path is not None else config.LOCK  # read now, so tests can point it away
         self.fd: int | None = None
 
     @property

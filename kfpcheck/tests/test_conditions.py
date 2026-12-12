@@ -20,7 +20,7 @@ def setup(tmp_path, monkeypatch):
     monkeypatch.setenv("DEVTOOLS_CONFIG", str(cfg))
     monkeypatch.setattr(config, "WORK", tmp_path / "work")
     monkeypatch.setattr(config, "SHM", tmp_path / "shm")
-    monkeypatch.setattr(config, "OLD_LOCK", tmp_path / "check.lock")
+    monkeypatch.setattr(config, "LOCK", tmp_path / "check.lock")
     return tmp_path
 
 

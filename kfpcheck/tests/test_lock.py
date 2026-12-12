@@ -1,4 +1,4 @@
-"""One check at a time, old harness or new: both take flock on the old harness's lock file."""
+"""One check at a time: flock on the work folder's lock file."""
 import subprocess
 import sys
 from pathlib import Path
@@ -47,7 +47,13 @@ def test_not_inherited_by_children(tmp_path):
 
 
 def test_default_path_read_at_call_time(tmp_path, monkeypatch):
-    """Tests point config.OLD_LOCK elsewhere; a default bound at import would still take the real lock."""
-    monkeypatch.setattr("kfpcheck.config.OLD_LOCK", tmp_path / "x.lock")
+    """Tests point config.LOCK elsewhere; a default bound at import would still take the real lock."""
+    monkeypatch.setattr("kfpcheck.config.LOCK", tmp_path / "x.lock")
     with Lock() as lock:
         assert lock.path == tmp_path / "x.lock"
+
+
+def test_lock_path():
+    from kfpcheck import config
+    assert config.LOCK == config.WORK / "check.lock"
+    assert Lock().path == config.LOCK

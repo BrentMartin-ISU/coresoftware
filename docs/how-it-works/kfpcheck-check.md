@@ -178,7 +178,7 @@ builds: 2 in ~/kfpcheck/builds
 releases: pinned ana.590 (complete), newest complete: ana.587 ana.588 ana.589 ana.590 ana.591
 ```
 
-- **running** names the pid that holds the lock (an old-harness check holds the same lock), any `kfpcheck-*`
+- **running** names the pid that holds the lock, any `kfpcheck-*`
   scopes, and any processes that look like jobs. Processes left after a check has ended are leftovers.
 - **last run** is the last line of that run's `check.log`, which keeps every line the check printed. Runs from
   before `check.log` existed show `no check.log`.

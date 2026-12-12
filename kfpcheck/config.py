@@ -1,8 +1,7 @@
 """The harness's settings and folders.
 
 Private values (the DST and kappa CSV paths, the conditions timestamp, proxy port and tunnel hint) come only from config.local.toml, read through hooks/devtools_config.py,
-so the hooks and the harness share one file. The folders sit beside the old harness's (~/kfp_check), which keeps
-running until the cutover; the two share only its lock file, so they never run at the same time.
+so the hooks and the harness share one file. One check runs at a time: each takes the work folder's lock file.
 """
 import os
 import sys
@@ -14,7 +13,7 @@ from devtools_config import load_config  # noqa: E402  (hooks/ is not a package)
 
 WORK = Path.home() / "kfpcheck"                       # builds, runs, history, the conditions table
 SHM = Path(f"/run/user/{os.getuid()}/kfpcheck") if hasattr(os, "getuid") else Path("/run/user/0/kfpcheck")
-OLD_LOCK = Path.home() / "kfp_check" / "check.lock"   # the old harness's lock: one check at a time, old or new
+LOCK = WORK / "check.lock"                            # one check at a time
 SIF = Path("/cvmfs/sphenix.sdcc.bnl.gov/singularity/sdcc_a9.sif")
 STACK = Path("/cvmfs/sphenix.sdcc.bnl.gov/alma9.2-gcc-14.2.0")  # the sPHENIX stack: releases in STACK/release
 SETUP = STACK / "opt" / "sphenix" / "core" / "bin" / "sphenix_setup.sh"

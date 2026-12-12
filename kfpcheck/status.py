@@ -37,7 +37,7 @@ def setup_line() -> str:
 def lock_holder() -> int | None:
     """The pid holding the check's lock, from /proc/locks by the lock file's device and inode; None when free."""
     try:
-        st = os.stat(config.OLD_LOCK)
+        st = os.stat(config.LOCK)
         locks = Path("/proc/locks").read_text()
     except OSError:
         return None

@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from kfpcheck import build, check, cli, compare, conditions, config, jobs, repo, scenarios
+from kfpcheck.tests import builds
 
 SHA = "a1b2c3d" + "0" * 33
 CHANNELS = ("Kpi", "pipi")
@@ -196,25 +197,13 @@ def test_no_scenarios_skips(stages, capsys, monkeypatch):
     assert rc == 0 and not any(line.startswith("scenarios") for line in out)
 
 
-# ---- slow: whole checks on this machine (real builds, jobs, comparison); the old harness's conditions table
-# seeds the new work folder when it has none
+# ---- slow: whole checks on this machine (real builds, jobs, comparison)
 
-OLD_TABLES = Path(__file__).resolve().parents[3] / "coresoftware" / "Claude outputs" / "kfp_check" / "conditions"
 DEVTOOLS = config.PACKAGE.parent
 
 
-def seed_table() -> None:
-    table = conditions.table_path()
-    if not table.exists():
-        old = OLD_TABLES / table.name
-        if not old.is_file():
-            pytest.fail(f"no conditions table: run kfpcheck refresh-conditions, or provide {old}")
-        table.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(old, table)
-
-
 def whole_check(*args: str, env: dict | None = None) -> tuple[int, list[str], float]:
-    seed_table()
+    builds.table()
     t0 = time.time()
     p = subprocess.run(["python3", "-m", "kfpcheck", "check", *args], cwd=DEVTOOLS, capture_output=True, text=True,
                        timeout=5400, env={**os.environ, **(env or {})})

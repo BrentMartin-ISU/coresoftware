@@ -25,9 +25,15 @@ def test_tidy_task_has_matcher():
     assert matcher["base"] == "$gcc" and matcher["fileLocation"] == ["relative", "${workspaceFolder}"]
 
 
-def test_quick_and_refresh_options():
-    assert "-Events 50 -NoScenarios" in tasks()["KFP check, quick"]["command"]
-    assert "-Refresh" in tasks()["KFP check, refresh conditions"]["command"]
+KFPCHECK = "wsl.exe -d Ubuntu --cd '${workspaceFolder}/../coresoftware-devtools' -- python3 -m kfpcheck check"
+
+
+def test_check_task_runs_kfpcheck():
+    t = tasks()
+    for label, options in [("KFP check", " ${input:checkOptions}"), ("KFP check, quick", " --events 50 --no-scenarios"),
+                           ("KFP check, refresh conditions", " --refresh")]:
+        assert t[label]["options"]["shell"]["executable"] == "powershell.exe"
+        assert t[label]["command"] == KFPCHECK + options
 
 
 SETTINGS = TEMPLATE.parent.parent / ".vscode" / "settings.json"

@@ -101,22 +101,23 @@ the active `kfpcheck-*` scopes, and stops those whose `<pid>` is no longer a run
 preflight: stopped leftover scopes of an ended check: kfpcheck-1234-new
 ```
 
-A scope whose pid is alive is never touched. That includes a check of the old harness, which uses the same names; the
-shared lock means the two never run at once anyway. The leftover RAM folders are removed at the end of the next check
-that holds the lock.
+A scope whose pid is alive is never touched. The leftover RAM folders are removed at the end of the next check that
+holds the lock.
 
-## Side by side with the old harness
+## What changed from the old harness
 
 | | old (`Claude outputs/kfp_check`, bash) | new (`kfpcheck/`, Python) |
 |---|---|---|
 | work folder | `~/kfp_check` | `~/kfpcheck` |
 | RAM area | `/run/user/<uid>/kfp_check` | `/run/user/<uid>/kfpcheck` |
-| lock | `~/kfp_check/check.lock` | the same file, so they never run together |
+| lock | `~/kfp_check/check.lock` (shared with the new harness until the cutover) | `~/kfpcheck/check.lock` |
 | scopes | `setsid systemd-run --scope` | `systemd-run --scope`, `start_new_session=True` |
 | signals | `trap 'exit 130' INT` etc., cleanup in `trap ... EXIT` | handlers raise `SystemExit`, cleanup in `finally` |
 | lock in jobs | inherited (fd 9) | not inherited |
 | orphan scopes | stayed until stopped by hand | swept by the next check |
 | unsafe output (planted symlink) | exit 3, but `job.log` still copied into the folder | exit 3, nothing written into the folder |
 
-Until the cutover (plan 3c) the VS Code tasks keep calling the old harness. `python3 -m kfpcheck check` runs the
-arguments and the preflight, then stops with `FAIL not ported: the stages after preflight come in plan 3b`.
+History: the old bash harness (`Claude outputs/kfp_check`) ran beside this one through Part 3, the two sharing its
+lock file so they never ran at once. Parity runs (a full check, a changed physics result, a broken build) gave the
+same verdicts, and at the 3e cutover the old harness and its work folder were deleted and the lock moved to
+`~/kfpcheck/check.lock`.

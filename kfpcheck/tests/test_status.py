@@ -14,7 +14,7 @@ from kfpcheck.lock import Lock
 def machine(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "WORK", tmp_path / "work")
     monkeypatch.setattr(config, "STACK", tmp_path / "cvmfs" / "stack")
-    monkeypatch.setattr(config, "OLD_LOCK", tmp_path / "check.lock")
+    monkeypatch.setattr(config, "LOCK", tmp_path / "check.lock")
     monkeypatch.setattr(config, "SHM", tmp_path / "shm")
     cfg = config.Config(dst=None, kappa_csv=None, release="ana.10", distro="Ubuntu")
     monkeypatch.setattr(config, "load", lambda: cfg)
@@ -44,7 +44,7 @@ def test_status_leaves_running_check_alone(machine):
         assert line("running").startswith(f"running: a check holds the lock (pid {os.getpid()})")
         assert held.held
         try:  # still ours: another process cannot take it
-            r = subprocess.run(["flock", "-n", str(config.OLD_LOCK), "true"])
+            r = subprocess.run(["flock", "-n", str(config.LOCK), "true"])
             assert r.returncode != 0
         except FileNotFoundError:
             pass

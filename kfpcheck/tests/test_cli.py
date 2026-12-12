@@ -19,7 +19,7 @@ def private_paths(tmp_path, monkeypatch):
     work = Path(tempfile.mkdtemp(prefix="kfpcheck-test-", dir=Path.home()))  # on disk: /tmp is RAM, too small
     monkeypatch.setattr(config, "WORK", work)  # for the free-space check
     monkeypatch.setattr(config, "SHM", tmp_path / "shm")
-    monkeypatch.setattr(config, "OLD_LOCK", tmp_path / "check.lock")
+    monkeypatch.setattr(config, "LOCK", tmp_path / "check.lock")
     yield
     shutil.rmtree(work)
 
@@ -47,7 +47,7 @@ def test_lock_busy(capsys):
     marker = config.SHM / "run" / "marker"
     marker.write_text("x")
     holder = subprocess.Popen([sys.executable, "-c", TRY_LOCK + "\nimport time; print('held', flush=True); time.sleep(30)",
-                               str(config.OLD_LOCK)], cwd=ROOT, stdout=subprocess.PIPE, text=True)
+                               str(config.LOCK)], cwd=ROOT, stdout=subprocess.PIPE, text=True)
     try:
         assert holder.stdout.readline().strip() == "held"
         assert cli.main(["check", "--events", "5"]) == 1

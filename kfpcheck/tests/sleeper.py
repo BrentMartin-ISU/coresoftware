@@ -12,7 +12,7 @@ from kfpcheck import config  # noqa: E402
 
 if len(sys.argv) > 1:
     base = Path(sys.argv[1])
-    config.WORK, config.SHM, config.OLD_LOCK = base / "work", base / "shm", base / "check.lock"
+    config.WORK, config.SHM, config.LOCK = base / "work", base / "shm", base / "check.lock"
 lock = Lock()
 
 

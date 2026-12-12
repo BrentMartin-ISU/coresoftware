@@ -82,13 +82,12 @@ ignores `.vscode`. Run a task with Terminal → Run Task.
 
 | Task | What it runs |
 |---|---|
-| KFP check | the old harness, `Claude outputs/kfp_check/check.ps1`, with the options you type (empty = full check) |
-| KFP check, quick | the same with `-Events 50 -NoScenarios` |
-| KFP check, refresh conditions | the same with `-Refresh` (needs the tunnel) |
+| KFP check | `python3 -m kfpcheck check` in WSL, with the options you type (empty = full check) |
+| KFP check, quick | the same with `--events 50 --no-scenarios` |
+| KFP check, refresh conditions | the same with `--refresh` (needs the tunnel) |
 | clang-tidy KFP | `tidy/tidy.py` on every KFParticle_sPHENIX `.cc`; the warnings land in the Problems panel |
 | dev-tools tests, fast | pytest in dev-tools without the slow WSL tests |
 
-The KFP check tasks switch to the new harness at the Part 3 cutover.
 
 ## Adding a stricter check
 

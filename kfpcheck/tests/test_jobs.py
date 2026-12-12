@@ -1,5 +1,5 @@
-"""One job of one side. The slow tests run the real container on the configured DST with the old harness's
-build, conditions table and reference macros, copied (the old harness's folders are only read)."""
+"""One job of one side. The slow tests run the real container on the configured DST with the new build, the
+conditions table and the reference macros, copied into a test folder."""
 import csv
 import os
 import shutil
@@ -12,9 +12,7 @@ from pathlib import Path
 import pytest
 
 from kfpcheck import config, jobs
-
-OLD_HOME = Path(__file__).resolve().parents[3] / "coresoftware" / "Claude outputs" / "kfp_check"
-OLD_PREFIX = Path.home() / "kfp_check" / "builds" / "new"
+from kfpcheck.tests import builds
 
 
 def test_job_timeout():
@@ -35,16 +33,16 @@ def test_cpu_monitor_columns(tmp_path):
 
 @pytest.fixture(scope="module")
 def side():
-    """The old harness's build, conditions table and macros, copied into the new work folder."""
-    cfg = config.load()
-    if cfg.dst is None or not OLD_PREFIX.is_dir():
-        pytest.fail("needs KFPCHECK_DST in config.local.toml and the old harness's build in ~/kfp_check/builds/new")
+    """The new build, the conditions table and the macros, copied into a test folder of the work folder."""
+    if config.load().dst is None:
+        pytest.fail("needs KFPCHECK_DST in config.local.toml")
     base = config.WORK / "test-side"
     shutil.rmtree(base, ignore_errors=True)
-    shutil.copytree(OLD_PREFIX, base / "prefix", symlinks=True)
-    shutil.copytree(OLD_HOME / "reference", base / "reference")
+    base.mkdir(parents=True)
+    table = builds.table()
+    builds.copy_tree(builds.new_prefix(base / "build-new.log"), base / "prefix")
+    builds.copy_tree(config.MACROS, base / "reference")
     (base / "conditions").mkdir()
-    [table] = (OLD_HOME / "conditions").glob(f"*_{cfg.release}.txt")
     shutil.copy(table, base / "conditions")
     yield base / "prefix", base / "conditions" / table.name, base / "reference"
     shutil.rmtree(base, ignore_errors=True)
