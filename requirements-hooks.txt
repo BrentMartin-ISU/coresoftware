@@ -1,8 +1,9 @@
-# pre-commit, pytest, clang-format (20.1.8, the sPHENIX stack's LLVM), ruff and pip-audit for the Windows hooks,
-# with every dependency, hash-pinned. Install: python -m pip install --require-hashes -r requirements-hooks.txt
-# Generated 2026-12-10, ruff and pip-audit added 2026-12-11: pip download --only-binary=:all: pre-commit pytest
-# clang-format==20.1.8 ruff pip-audit (the old pins as constraints), then sha256 of each wheel. Regenerate the
-# same way to upgrade (Windows, CPython 3.12).
+# The Windows hooks' tools: pre-commit, pytest, clang-format (20.1.8, the sPHENIX stack's LLVM), ruff, pip-audit
+# and detect-secrets, with every dependency, hash-pinned.
+# Install: python -m pip install --require-hashes -r requirements-hooks.txt
+# Generated 2026-12-10 (ruff, pip-audit, detect-secrets added 2026-12-11): pip download --only-binary=:all:
+# pre-commit pytest clang-format==20.1.8 ruff pip-audit detect-secrets, with the old pins as constraints, then
+# sha256 of each wheel. Regenerate the same way to upgrade (Windows, CPython 3.12).
 boolean-py==5.0 --hash=sha256:ef28a70bd43115208441b53a045d1549e2f0ec6e3d08a9d142cbc41c1938e8d9
 cachecontrol==0.15.0 --hash=sha256:10b7ab4387355ad9361d5b89bc0f6758e48099017be173241c4e0f20d9e1dad2
 certifi==2026.11.20 --hash=sha256:7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f
@@ -12,6 +13,7 @@ clang-format==20.1.8 --hash=sha256:346ac8cab571eaba4d6b89dfa30fdbbc512db82a66ab0
 colorama==0.4.6 --hash=sha256:4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6
 cyclonedx-python-lib==11.14.0 --hash=sha256:c0ead422aba6888b749fa167e05fb08914d08eca54e68790099efd68637263f6
 defusedxml==0.7.1 --hash=sha256:a352e7e428770286cc899e2542b6cdaedb2b4953ff269a210103ec58f6198a61
+detect-secrets==1.5.0 --hash=sha256:e24e7b9b5a35048c313e983f76c4bd09dad89f045ff059e354f9943bf45aa060
 distlib==0.4.5 --hash=sha256:5ecb9de421959c555a9c322614685c4584c5875030047663ae54042ffca80a61
 filelock==4.5.0 --hash=sha256:a8ddb01559ffd4c9c946fca85ab44e6f02510d6274b95a6a6c465644b953fa36
 identify==2.6.20 --hash=sha256:6a16b69b93187244e0548cbfd25b3e4a6f9a7a2ad784625c3bec2b8d27b81aaa

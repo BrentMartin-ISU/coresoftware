@@ -22,6 +22,7 @@ def layout(tmp_path: Path, monkeypatch) -> Path:
     shutil.copytree(DEVTOOLS / "hooks", tools / "hooks", ignore=shutil.ignore_patterns("__pycache__", "tests"))
     shutil.copy(DEVTOOLS / ".pre-commit-config.yaml", tools)
     shutil.copy(DEVTOOLS / "ruff.toml", tools)
+    shutil.copy(DEVTOOLS / ".secrets.baseline", tools)
     monkeypatch.setenv("DEVTOOLS_TOOLS_DIR", str(DEVTOOLS / ".venv" / "Scripts"))
     monkeypatch.setenv("PRE_COMMIT_HOME", str(tmp_path / "pre-commit-home"))
     monkeypatch.setenv("DEVTOOLS_CONFIG", str(tmp_path / "none.toml"))
@@ -167,3 +168,18 @@ def test_ruff_formats_and_stops_the_commit(layout):
 
 def test_ruff_leaves_coresoftware_python_alone(layout):
     assert commit(layout, {"offline/z.py": b"import os\nx=1\n"})[0] == 0
+
+
+AWS_EXAMPLE = "AKIA" + "IOSFODNN7EXAMPLE"  # AWS's documented example key, split so this file is not flagged
+
+
+def test_secret_refused(layout):
+    rc, out = commit(layout, {"notes.txt": f"key = {AWS_EXAMPLE}\n".encode()})
+    assert rc != 0 and "notes.txt:1: AWS Access Key" in out
+
+
+def test_baselined_false_positive_passes(layout):
+    # an upstream checksum-like string already in .secrets.baseline
+    line = (DEVTOOLS / "kfpcheck" / "install.py").read_text(encoding="utf-8").splitlines()
+    sha = next(x for x in line if x.startswith("APPTAINER_SHA256_PLAIN"))
+    assert commit(layout, {"other/pins.py": (sha + "\n").encode()})[0] == 0

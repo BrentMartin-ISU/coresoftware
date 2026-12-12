@@ -33,6 +33,10 @@ repos:
         pass_filenames: false
         always_run: true
         verbose: true
+      - id: secrets
+        name: no secrets in staged files (detect-secrets; accepted false positives in .secrets.baseline)
+        language: unsupported
+        entry: python ../coresoftware-devtools/hooks/secrets_hook.py scan
       - id: ruff-check
         name: ruff check on dev-tools Python (unused names, likely bugs, import order)
         language: unsupported
