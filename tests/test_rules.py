@@ -1,5 +1,6 @@
 """hooks/rules.py: R1-R3 (KFParticle return codes and exits) and R5 (private names) on the ADDED lines of the
 staged diff. Cases from the old hooks/tests/test_rules.sh, plus quoted paths and deletions."""
+
 import os
 import subprocess
 import sys

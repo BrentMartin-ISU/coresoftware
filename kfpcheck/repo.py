@@ -3,6 +3,7 @@ new side (the working tree, or a test source folder). Read-only: git runs as Win
 is seen exactly as Windows sees it (line endings, config), with --no-optional-locks so a diff never writes the
 index. Both exports refuse any link and strip a carriage return at every line end.
 """
+
 import io
 import re
 import shutil
@@ -26,8 +27,9 @@ def _where() -> str:
     """The checkout as git sees it: a Windows path for git.exe, the plain path for a Linux git (the tests)."""
     if not GIT.endswith(".exe"):
         return str(config.REPO)
-    return subprocess.run(["wslpath", "-w", str(config.REPO)], capture_output=True, text=True, check=True,
-                          timeout=30).stdout.strip()
+    return subprocess.run(
+        ["wslpath", "-w", str(config.REPO)], capture_output=True, text=True, check=True, timeout=30
+    ).stdout.strip()
 
 
 def _run(args: list[str], timeout: int) -> subprocess.CompletedProcess:

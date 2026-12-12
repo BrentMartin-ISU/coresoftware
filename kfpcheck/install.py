@@ -5,6 +5,7 @@ Every step first looks at what is there, by reading only. When nothing needs cha
 it says so. Every download is pinned by its SHA-256 and checked before anything is installed. The repository key
 must sign the repository's whitelist before it is installed.
 """
+
 import hashlib
 import re
 import shutil
@@ -59,12 +60,13 @@ def verify_key(key: Path, whitelist: bytes) -> str:
     cut = whitelist.find(b"\n--\n")
     if cut < 0:
         raise InstallError("no '--' line, not a whitelist")
-    body, rest = whitelist[:cut + 1], whitelist[cut + 4:]
+    body, rest = whitelist[: cut + 1], whitelist[cut + 4 :]
     hash_line, _, signature = rest.partition(b"\n")
     if hashlib.sha1(body).hexdigest().encode() != hash_line.strip():
         raise InstallError("hash line is not the hash of the whitelist body")
-    p = subprocess.run(["openssl", "pkeyutl", "-verifyrecover", "-pubin", "-inkey", str(key)], input=signature,
-                       capture_output=True)
+    p = subprocess.run(
+        ["openssl", "pkeyutl", "-verifyrecover", "-pubin", "-inkey", str(key)], input=signature, capture_output=True
+    )
     if p.returncode != 0 or p.stdout.strip() != hash_line.strip():
         raise InstallError("signature does NOT match")
     return f"key signs the {REPO} whitelist"
@@ -77,10 +79,13 @@ def key_path() -> Path:
 def desired_files(cfg: config.Config) -> dict[Path, bytes]:
     return {
         key_path(): Path(cfg.cvmfs_key).read_bytes(),
-        ETC / "config.d" / f"{REPO}.conf":
-            f'CVMFS_SERVER_URL="{cfg.cvmfs_server}"\nCVMFS_PUBLIC_KEY={key_path()}\n'.encode(),
-        ETC / "default.local": (f"CVMFS_REPOSITORIES={REPO}\nCVMFS_CLIENT_PROFILE=single\nCVMFS_HTTP_PROXY=DIRECT\n"
-                                f"CVMFS_QUOTA_LIMIT={CACHE_MB}\n").encode(),
+        ETC
+        / "config.d"
+        / f"{REPO}.conf": f'CVMFS_SERVER_URL="{cfg.cvmfs_server}"\nCVMFS_PUBLIC_KEY={key_path()}\n'.encode(),
+        ETC / "default.local": (
+            f"CVMFS_REPOSITORIES={REPO}\nCVMFS_CLIENT_PROFILE=single\nCVMFS_HTTP_PROXY=DIRECT\n"
+            f"CVMFS_QUOTA_LIMIT={CACHE_MB}\n"
+        ).encode(),
     }
 
 
@@ -150,8 +155,10 @@ def _apptainer(fetch, tmp: Path, say) -> None:
     m = re.search(r"(\d+)\.(\d+)\s*$", sh(["ldd", "--version"], check=False).stdout.splitlines()[0])
     new_glibc = m is not None and (int(m.group(1)), int(m.group(2))) >= (2, 38)
     flavour, sha = ("-trixie%2B", APPTAINER_SHA256_TRIXIE) if new_glibc else ("", APPTAINER_SHA256_PLAIN)
-    url = (f"https://github.com/apptainer/apptainer/releases/download/v{APPTAINER_VERSION}/"
-           f"apptainer_{APPTAINER_VERSION}{flavour}_amd64.deb")
+    url = (
+        f"https://github.com/apptainer/apptainer/releases/download/v{APPTAINER_VERSION}/"
+        f"apptainer_{APPTAINER_VERSION}{flavour}_amd64.deb"
+    )
     deb = _download(fetch, url, sha, tmp)
     sh(["sudo", "apt-get", "install", "-y", "-qq", deb])
 
@@ -162,8 +169,10 @@ def install(cfg: config.Config, fetch: Callable[[str], bytes] = urllib_fetch, sa
     except config.ConfigError as e:
         raise Fail("install", str(e)) from None
     if not Path(cfg.cvmfs_key).is_file():
-        raise Fail("install", f"no key file {cfg.cvmfs_key}: copy it from the cluster "
-                              f"(/etc/cvmfs/keys/sdcc.bnl.gov/{REPO}.pub)")
+        raise Fail(
+            "install",
+            f"no key file {cfg.cvmfs_key}: copy it from the cluster (/etc/cvmfs/keys/sdcc.bnl.gov/{REPO}.pub)",
+        )
     whitelist_url = cfg.cvmfs_server.replace("@fqrn@", REPO) + "/.cvmfswhitelist"
     try:
         whitelist = fetch(whitelist_url)

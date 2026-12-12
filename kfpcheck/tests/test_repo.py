@@ -1,5 +1,6 @@
 """kfpcheck.repo: the two revisions. Fast tests use a throwaway git repository with the package at the same relative
 path and plain `git`; the slow one reads the real checkout through git.exe (read-only)."""
+
 import os
 import subprocess
 
@@ -37,7 +38,7 @@ def checkout(tmp_path, monkeypatch):
 
 
 def test_base_sha_override_and_merge_base(checkout):
-    root, _, base = checkout
+    _root, _, base = checkout
     assert repo.base_sha(None) == base
     assert repo.base_sha(base[:7]) == base
     with pytest.raises(repo.RepoError):
@@ -46,9 +47,9 @@ def test_base_sha_override_and_merge_base(checkout):
 
 def test_changed_files_counts_untracked(checkout):
     _, pkg, base = checkout
-    assert repo.changed_files(base) == 1            # b.cc, committed after the base
-    (pkg / "c.cc").write_text("int c;\n")           # untracked
-    (pkg / "a.cc").write_text("int a2;\n")          # modified, not staged
+    assert repo.changed_files(base) == 1  # b.cc, committed after the base
+    (pkg / "c.cc").write_text("int c;\n")  # untracked
+    (pkg / "a.cc").write_text("int a2;\n")  # modified, not staged
     assert repo.changed_files(base) == 3
 
 
@@ -73,7 +74,7 @@ def test_export_new_src_must_be_in_work(checkout, tmp_path):
 
 
 def test_export_base_strips_path_and_normalizes(checkout, tmp_path):
-    root, pkg, base = checkout
+    _root, _pkg, base = checkout
     dest = tmp_path / "base"
     repo.export_base(base, dest)
     assert sorted(p.name for p in dest.iterdir()) == ["a.cc"]

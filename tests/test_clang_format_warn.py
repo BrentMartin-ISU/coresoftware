@@ -1,5 +1,6 @@
 """hooks/clang_format_warn.py: warns (never refuses) when clang-format would change a staged, CHANGED line.
 Uses the pinned git-clang-format and clang-format (20.1.8, the stack's LLVM) from .venv."""
+
 import subprocess
 import sys
 from pathlib import Path
@@ -9,9 +10,11 @@ from conftest import HOOKS, git
 
 def run_warn(repo: Path, env_extra: dict | None = None) -> tuple[int, str]:
     import os
+
     env = dict(os.environ, **(env_extra or {}))
-    p = subprocess.run([sys.executable, str(HOOKS / "clang_format_warn.py")], cwd=repo, capture_output=True,
-                       text=True, env=env)
+    p = subprocess.run(
+        [sys.executable, str(HOOKS / "clang_format_warn.py")], cwd=repo, capture_output=True, text=True, env=env
+    )
     return p.returncode, p.stdout + p.stderr
 
 

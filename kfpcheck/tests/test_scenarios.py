@@ -1,5 +1,6 @@
 """kfpcheck.scenarios: the .expect checks on hand-made job folders (the old test_scenarios.sh cases and one per
 expectation), run_all with run_side faked, and one slow run of the real scenarios on the new build."""
+
 import shutil
 import time
 from pathlib import Path
@@ -116,7 +117,8 @@ def test_same_as_compares(env, monkeypatch):
     assert seen == [(other, out, run / "compare-zz-05a-good-alone.log")]
     monkeypatch.setattr(compare, "compare", lambda a, b, log: compare.Compared(1, ["x.root"]))
     assert check_with(tmp, run, "same_as=05a-good-alone\n", "", out=out) == [
-        f"failed zz: output differs from 05a-good-alone (log: {run / 'compare-zz-05a-good-alone.log'})"]
+        f"failed zz: output differs from 05a-good-alone (log: {run / 'compare-zz-05a-good-alone.log'})"
+    ]
 
 
 # ---- run_all, with the jobs faked
@@ -141,6 +143,7 @@ def fake_runs(logs: dict, ran: list):
         (host / "job.log").write_text(text)
         shutil.copy(host / "job.log", out / "job.log")
         return 0
+
     return run_side
 
 
@@ -169,11 +172,15 @@ def test_scenario_without_expect_fails(env, monkeypatch):
 def test_wrong_library_fails(env, monkeypatch):
     tmp, run = env
     folder = scenario_folder(tmp, {"a1": "exit=0\n"})
-    monkeypatch.setattr(jobs, "run_side", fake_runs({"scenario-a1": f"KFPCHECK_LIB /cvmfs/x/{compare.LIB}\n{LOADED}"},
-                                                    []))
+    monkeypatch.setattr(
+        jobs, "run_side", fake_runs({"scenario-a1": f"KFPCHECK_LIB /cvmfs/x/{compare.LIB}\n{LOADED}"}, [])
+    )
     monkeypatch.setattr(jobs, "no_leftovers", lambda: True)
     assert scenarios.run_all(PREFIX, tmp / "t", run, folder) == (
-        0, 1, ["failed a1: did not load the new build's KFParticle library"])
+        0,
+        1,
+        ["failed a1: did not load the new build's KFParticle library"],
+    )
 
 
 def test_leftovers_fail(env, monkeypatch):
@@ -196,6 +203,7 @@ def test_no_scenarios_found_fails(env, monkeypatch):
 
 # ---- slow: the real scenarios on the new build
 
+
 @pytest.mark.slow
 def test_real_scenarios(tmp_path):
     run = tmp_path / "run"
@@ -213,8 +221,10 @@ def test_real_scenarios(tmp_path):
             if p.stem not in ("01-empty-descriptor", "common"):
                 p.unlink()
         ok, n, lines = scenarios.run_all(prefix, table, run, broken)
-        want = ('failed 01-empty-descriptor: log lacks "KFPCHECK_EDITED text (setDecayDescriptor), '
-                'KFParticle is not registered"')
+        want = (
+            'failed 01-empty-descriptor: log lacks "KFPCHECK_EDITED text (setDecayDescriptor), '
+            'KFParticle is not registered"'
+        )
         assert (ok, n, lines) == (0, 1, [want])
     finally:
         for d in ("run", "host"):

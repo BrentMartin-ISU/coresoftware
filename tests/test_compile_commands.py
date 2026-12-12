@@ -1,5 +1,6 @@
 """tidy/compile_commands.py and tidy/stack.py: compile_commands.json with the CI job's flags (the pure parts, run on
 Windows with a fake stack environment; the real stack is exercised by the slow tests of tidy.py)."""
+
 import json
 from pathlib import Path
 
@@ -24,14 +25,31 @@ def env(tmp_path: Path) -> dict[str, str]:
 def test_flags_in_ci_order(env, tmp_path):
     fwd = tmp_path / "fwd"
     assert cc.compile_args(Path("/r"), KFP_CC, env, fwd) == [
-        "clang++", "-c", KFP_CC,
-        "-Wall", "-Werror", "-Wshadow", "-Wno-dangling", "-std=c++20",
-        f"--gcc-toolchain={tmp_path / 'gcc'}", "-DHomogeneousField",
+        "clang++",
+        "-c",
+        KFP_CC,
+        "-Wall",
+        "-Werror",
+        "-Wshadow",
+        "-Wno-dangling",
+        "-std=c++20",
+        f"--gcc-toolchain={tmp_path / 'gcc'}",
+        "-DHomogeneousField",
         "-Ioffline/packages/KFParticle_sPHENIX",
-        "-Ioffline/packages/KFParticle_sPHENIX", "-Ioffline/framework", "-Ioffline/packages",
-        "-Isimulation/g4simulation", "-Igenerators", f"-I{fwd}",
-        "-isystem", "/o/include", "-isystem", "/rs/include", "-isystem", "/os/include",
-        "-isystem", "/os/include/eigen3",
+        "-Ioffline/packages/KFParticle_sPHENIX",
+        "-Ioffline/framework",
+        "-Ioffline/packages",
+        "-Isimulation/g4simulation",
+        "-Igenerators",
+        f"-I{fwd}",
+        "-isystem",
+        "/o/include",
+        "-isystem",
+        "/rs/include",
+        "-isystem",
+        "/os/include",
+        "-isystem",
+        "/os/include/eigen3",
     ]
 
 

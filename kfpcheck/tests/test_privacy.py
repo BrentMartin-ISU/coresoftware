@@ -1,7 +1,7 @@
 """No private value of this machine's config.local.toml is in a file dev-tools tracks (the spec's Privacy table)."""
+
 import re
 import subprocess
-from pathlib import Path
 from urllib.parse import urlsplit
 
 import pytest
@@ -14,9 +14,14 @@ LOCAL = ROOT / "config.local.toml"
 
 def private_values() -> list[str]:
     cfg = config.load()
-    values = [str(cfg.dst) if cfg.dst else "", str(cfg.kappa_csv) if cfg.kappa_csv else "",
-              str(cfg.cdb_timestamp) if cfg.cdb_timestamp else "", cfg.tunnel_hint,
-              str(cfg.cvmfs_key) if cfg.cvmfs_key else "", cfg.cvmfs_server or ""]
+    values = [
+        str(cfg.dst) if cfg.dst else "",
+        str(cfg.kappa_csv) if cfg.kappa_csv else "",
+        str(cfg.cdb_timestamp) if cfg.cdb_timestamp else "",
+        cfg.tunnel_hint,
+        str(cfg.cvmfs_key) if cfg.cvmfs_key else "",
+        cfg.cvmfs_server or "",
+    ]
     if cfg.cvmfs_server:
         values.append(urlsplit(cfg.cvmfs_server).hostname or "")
     if cfg.dst:
@@ -44,8 +49,9 @@ def test_no_private_values():
     if not LOCAL.is_file():
         pytest.skip("no config.local.toml on this machine")
     win = subprocess.run(["wslpath", "-w", str(ROOT)], capture_output=True, text=True, check=True).stdout.strip()
-    tracked = subprocess.run(["git.exe", "--no-optional-locks", "-C", win, "ls-files", "-z"], capture_output=True,
-                             check=True, timeout=60).stdout
+    tracked = subprocess.run(
+        ["git.exe", "--no-optional-locks", "-C", win, "ls-files", "-z"], capture_output=True, check=True, timeout=60
+    ).stdout
     values = private_values()
     assert values, "config.local.toml has no private values to look for"
     found = []

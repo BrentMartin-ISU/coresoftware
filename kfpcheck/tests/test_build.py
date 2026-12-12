@@ -1,4 +1,5 @@
 """kfpcheck.build: the base and new builds. Fast tests replace the container with a fake; the slow ones compile."""
+
 import time
 
 import pytest
@@ -29,6 +30,7 @@ def fake_container(installs: bool, calls: list, rc: int | None = None):
             (prefix / "half").write_text("a half install")
         log.write_text("make output\n")
         return rc if rc is not None else (0 if installs else 2)
+
     return run
 
 
@@ -74,10 +76,12 @@ def test_cached_base_not_rebuilt(work, monkeypatch):
 
 def test_interrupted_build_never_cached(work, monkeypatch):
     """Ctrl+C during make install: the library may already be installed, the rest not. Never "cached" later."""
+
     def interrupted(name, seconds, binds, script, args, *, log, **kw):
         (args[4] / "lib").mkdir()
         (args[4] / "lib" / "libkfparticle_sphenix.so").write_text("lib")
         raise SystemExit(130)
+
     monkeypatch.setattr(jobs, "in_container", interrupted)
     monkeypatch.setattr(repo, "export_base", lambda sha, dest: None)
     monkeypatch.setattr(repo, "base_sha", lambda override: SHA)
@@ -101,7 +105,7 @@ def test_prune_keeps_current_and_in_use(work, monkeypatch):
     monkeypatch.setattr(repo, "base_sha", lambda override: SHA)
     builds = config.WORK / "builds"
     current, in_use, old = build.base_prefix(SHA), build.base_prefix(OTHER), builds / "base-ana.1-cccc"
-    outside = work / "kfp_check" / "builds" / "base-ana.1-dddd"   # the old harness's folder: never touched
+    outside = work / "kfp_check" / "builds" / "base-ana.1-dddd"  # the old harness's folder: never touched
     for d in (current, in_use, old, outside, builds / "new"):
         (d / "lib").mkdir(parents=True)
     (builds / "base-link").symlink_to(outside)
@@ -114,6 +118,7 @@ def test_prune_keeps_current_and_in_use(work, monkeypatch):
 def test_unresolvable_base_prunes_nothing(work, monkeypatch):
     def no_base(override):
         raise repo.RepoError("no upstream")
+
     monkeypatch.setattr(repo, "base_sha", no_base)
     old = config.WORK / "builds" / "base-ana.1-cccc"
     old.mkdir(parents=True)
@@ -152,7 +157,7 @@ def test_build_working_tree(real_src, tmp_path):
 
 @pytest.mark.slow
 def test_broken_source_fails(tmp_path):
-    broken = config.WORK / "test-build-broken"   # its own export: autogen leaves links in a source it built
+    broken = config.WORK / "test-build-broken"  # its own export: autogen leaves links in a source it built
     if broken.exists():
         jobs.remove_tree(broken)
     repo.export_new(broken)

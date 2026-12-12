@@ -3,20 +3,20 @@
 The setup script is bash, so this is the one place bash stays: `source` it, then print the environment it made.
 Everything that needs the stack (g++, clang-tidy, run-clang-tidy, the include folders) takes it from the result.
 """
+
 import subprocess
 import sys
 from pathlib import Path
 
-SETUP = "/cvmfs/sphenix.sdcc.bnl.gov/alma9.2-gcc-14.2.0/opt/sphenix/core/bin/sphenix_setup.sh"
-DEFAULT_RELEASE = "ana.590"
-
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "hooks"))
-from devtools_config import load_config  # noqa: E402  (hooks/ is not a package)
+import devtools_config  # noqa: E402  (hooks/ is not a package)
+
+SETUP = devtools_config.SETUP
 
 
 def release() -> str:
-    """The pinned release: SPHENIX_RELEASE in config.local.toml, else ana.590."""
-    return load_config().get("SPHENIX_RELEASE") or DEFAULT_RELEASE
+    """The pinned release: SPHENIX_RELEASE in config.local.toml, else devtools_config.DEFAULT_RELEASE."""
+    return devtools_config.release(devtools_config.load_config())
 
 
 REQUIRED = ("OFFLINE_MAIN", "ROOTSYS", "OPT_SPHENIX", "PATH")
@@ -26,16 +26,21 @@ def check_env(env: dict[str, str], release_name: str) -> None:
     """The setup script exits 0 even for a release it doesn't know; the missing variables tell."""
     missing = [k for k in REQUIRED if not env.get(k)]
     if missing:
-        raise RuntimeError(f"release {release_name} not set up by {SETUP} (no {', '.join(missing)}); "
-                           "check SPHENIX_RELEASE in config.local.toml")
+        raise RuntimeError(
+            f"release {release_name} not set up by {SETUP} (no {', '.join(missing)}); "
+            "check SPHENIX_RELEASE in config.local.toml"
+        )
 
 
 def stack_env(release_name: str) -> dict[str, str]:
     """The environment after `source SETUP -n <release>`."""
     if not Path(SETUP).is_file():
         raise RuntimeError(f"{SETUP} not readable (is CVMFS mounted in WSL?)")
-    p = subprocess.run(["bash", "-c", 'source "$0" -n "$1" >/dev/null 2>&1; env -0', SETUP, release_name],
-                       capture_output=True, check=False)
+    p = subprocess.run(
+        ["bash", "-c", 'source "$0" -n "$1" >/dev/null 2>&1; env -0', SETUP, release_name],
+        capture_output=True,
+        check=False,
+    )
     if p.returncode != 0 or not p.stdout:
         raise RuntimeError(f"sourcing {SETUP} -n {release_name} failed (exit {p.returncode})")
     env = {}

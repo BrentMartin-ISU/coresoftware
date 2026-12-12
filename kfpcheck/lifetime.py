@@ -4,6 +4,7 @@
 TERM, INT and HUP become SystemExit(143 / 130 / 129), the exit codes a shell gives, so the cleanup runs as the
 exception unwinds. kill -9 cannot be caught: its scopes live on, and the next check sweeps them.
 """
+
 import signal
 from pathlib import Path
 from typing import Callable
@@ -47,8 +48,11 @@ def remove_ram_folders() -> None:
     if not jobs.shm_ok():
         return
     for entry in config.SHM.iterdir():
-        if (entry.name in RAM_NAMES or entry.name.startswith(RAM_PREFIXES)) and entry.is_dir() \
-                and not entry.is_symlink():
+        if (
+            (entry.name in RAM_NAMES or entry.name.startswith(RAM_PREFIXES))
+            and entry.is_dir()
+            and not entry.is_symlink()
+        ):
             try:
                 jobs.remove_tree(entry)
             except OSError:

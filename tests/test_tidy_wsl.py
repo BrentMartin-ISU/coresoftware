@@ -1,13 +1,17 @@
 """tidy/tidy.py for real: WSL, the sPHENIX stack from CVMFS, a shared clone of ../coresoftware. Slow (minutes)."""
+
 import json
 import subprocess
 from pathlib import Path
 
 import pytest
 
+from devtools_config import distro, load_config
+
 pytestmark = pytest.mark.slow
 
 DEVTOOLS = Path(__file__).resolve().parent.parent
+DISTRO = distro(load_config())
 CORESOFTWARE = DEVTOOLS.parent / "coresoftware"
 DST = "offline/packages/KFParticle_sPHENIX/KFParticle_DST.cc"
 
@@ -20,17 +24,34 @@ def to_wsl(p: Path) -> str:
 @pytest.fixture(scope="module")
 def clone(tmp_path_factory) -> Path:
     repo = tmp_path_factory.mktemp("tidy-clone")
-    subprocess.run(["git", "clone", "-q", "-c", "core.autocrlf=false", "--shared", str(CORESOFTWARE), str(repo)], check=True, timeout=300)
+    subprocess.run(
+        ["git", "clone", "-q", "-c", "core.autocrlf=false", "--shared", str(CORESOFTWARE), str(repo)],
+        check=True,
+        timeout=300,
+    )
     return repo
 
 
 def tidy_json(repo: Path, *files: str) -> dict:
-    p = subprocess.run(["wsl.exe", "-d", "Ubuntu", "--cd", str(repo), "--", "python3",
-                        to_wsl(DEVTOOLS / "tidy" / "tidy.py"), "--json", *files],
-                       capture_output=True, text=True, timeout=600)
+    p = subprocess.run(
+        [
+            "wsl.exe",
+            "-d",
+            DISTRO,
+            "--cd",
+            str(repo),
+            "--",
+            "python3",
+            to_wsl(DEVTOOLS / "tidy" / "tidy.py"),
+            "--json",
+            *files,
+        ],
+        capture_output=True,
+        text=True,
+        timeout=600,
+    )
     assert p.returncode == 0, p.stderr
     return json.loads(p.stdout)
-
 
 
 def test_deletion_breaks_compile(clone):

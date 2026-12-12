@@ -10,13 +10,14 @@ clang-tidy runs in WSL (../tidy/tidy.py, the sPHENIX stack from CVMFS) on the wo
 pushed commit is HEAD and the changed files have no uncommitted edits; otherwise it says why and lets the push go.
 Every changed .cc is checked, including one where lines were only deleted. Skip once: git push --no-verify
 """
+
 import json
 import os
 import subprocess
 import sys
 from pathlib import Path
 
-from devtools_config import load_config
+from devtools_config import distro, load_config
 from rules import parse_added
 
 DEVTOOLS = Path(__file__).resolve().parent.parent
@@ -67,8 +68,11 @@ def decode(raw: bytes) -> str:
 def run_tidy(repo: Path, files: list[str], checks: list[str], header_filter: str, distro: str) -> dict:
     args = ["--json", "--checks", ",".join(checks), "--header-filter", header_filter, *files]
     fake = os.environ.get("DEVTOOLS_TIDY_CMD")  # tests: a script standing in for WSL
-    cmd = ([sys.executable, fake] if fake else
-           ["wsl.exe", "-d", distro, "--cd", str(repo), "--", "python3", "../coresoftware-devtools/tidy/tidy.py"])
+    cmd = (
+        [sys.executable, fake]
+        if fake
+        else ["wsl.exe", "-d", distro, "--cd", str(repo), "--", "python3", "../coresoftware-devtools/tidy/tidy.py"]
+    )
     try:
         p = subprocess.run(cmd + args, capture_output=True, cwd=repo)
     except FileNotFoundError as e:
@@ -89,8 +93,20 @@ def check(repo: Path, sha: str, base: str, changed: list[str], distro: str, log:
     if not sources:
         say("only headers changed, no .cc to run clang-tidy on")
         return 0
-    lines = changed_lines(git("diff", "-U0", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/",
-                              base, sha, "--", *changed).stdout)
+    lines = changed_lines(
+        git(
+            "diff",
+            "-U0",
+            "--no-color",
+            "--no-ext-diff",
+            "--src-prefix=a/",
+            "--dst-prefix=b/",
+            base,
+            sha,
+            "--",
+            *changed,
+        ).stdout
+    )
     strict_names = read_strict(DEVTOOLS / "tidy" / "strict-checks.txt")
     header_filter = "|".join(sorted({Path(f).parent.name for f in sources}))
     say(f"clang-tidy on {len(sources)} file(s) in WSL ...")
@@ -103,8 +119,9 @@ def check(repo: Path, sha: str, base: str, changed: list[str], distro: str, log:
     strict = set(strict_names)
     if not ci:  # without the repo's list nothing can be told apart: drop the stricter checks' hits (as before)
         say("the repo's check list is missing, so the stricter checks are not reported this time")
-        result["diagnostics"] = [d for d in result["diagnostics"] if not set(d["checks"]) or
-                                not set(d["checks"]) <= strict]
+        result["diagnostics"] = [
+            d for d in result["diagnostics"] if not set(d["checks"]) or not set(d["checks"]) <= strict
+        ]
         strict = set()
     status = 0
     errors = [d for d in result["diagnostics"] if d["level"] == "error"]
@@ -165,7 +182,7 @@ def main() -> int:
     if git("status", "--porcelain", "--", *changed).stdout.strip():
         say("the changed files have uncommitted edits, clang-tidy not run (commit or stash them first)")
         return 0
-    status = check(repo, sha, base, changed, load_config().get("WSL_DISTRO") or "Ubuntu", log)
+    status = check(repo, sha, base, changed, distro(load_config()), log)
     if status:
         say("push refused (fix the lines above, or skip once with git push --no-verify)")
     return status

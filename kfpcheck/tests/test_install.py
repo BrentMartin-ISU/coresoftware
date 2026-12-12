@@ -1,11 +1,11 @@
 """kfpcheck install, with stand-ins only: sudo, apt-get, apt-cache, dpkg, cvmfs_config, systemctl and ldd are fake
 scripts first on PATH that record their calls; /etc/cvmfs and the apt sources are tmp folders; downloads come from
 a fake fetch. Nothing here can change the machine: the fake sudo runs its command as this user."""
+
 import hashlib
 import os
 import shutil
 import subprocess
-from pathlib import Path
 
 import pytest
 
@@ -37,20 +37,28 @@ def keys(tmp_path_factory):
     sig = openssl("pkeyutl", "-sign", "-inkey", str(priv), "-in", str(d / "hash"))
     (d / "other_hash").write_bytes(hashlib.sha1(b"another body").hexdigest().encode())
     other_sig = openssl("pkeyutl", "-sign", "-inkey", str(priv), "-in", str(d / "other_hash"))
-    return {"pub": pub, "other_pub": other_pub, "body": body, "whitelist": body + b"--\n" + digest + b"\n" + sig,
-            "other_sig": body + b"--\n" + digest + b"\n" + other_sig}
+    return {
+        "pub": pub,
+        "other_pub": other_pub,
+        "body": body,
+        "whitelist": body + b"--\n" + digest + b"\n" + sig,
+        "other_sig": body + b"--\n" + digest + b"\n" + other_sig,
+    }
 
 
 def test_verify_key_good(keys):
     assert install.verify_key(keys["pub"], keys["whitelist"]) == "key signs the sphenix.sdcc.bnl.gov whitelist"
 
 
-@pytest.mark.parametrize("case, reason", [
-    ("tampered", "hash line is not the hash of the whitelist body"),
-    ("other key", "signature does NOT match"),
-    ("signs another hash", "signature does NOT match"),
-    ("no dashes", "no '--' line, not a whitelist"),
-])
+@pytest.mark.parametrize(
+    "case, reason",
+    [
+        ("tampered", "hash line is not the hash of the whitelist body"),
+        ("other key", "signature does NOT match"),
+        ("signs another hash", "signature does NOT match"),
+        ("no dashes", "no '--' line, not a whitelist"),
+    ],
+)
 def test_verify_key_bad(keys, case, reason):
     wl, key = keys["whitelist"], keys["pub"]
     if case == "tampered":
@@ -103,8 +111,9 @@ def machine(tmp_path, monkeypatch, keys):
     stack = tmp_path / "cvmfs" / "sphenix.sdcc.bnl.gov" / "stack"
     (stack / "release" / "ana.590" / "lib64").mkdir(parents=True)
     monkeypatch.setattr(config, "STACK", stack)
-    cfg = config.Config(dst=None, kappa_csv=None, release="ana.590", distro="Ubuntu", cvmfs_key=keys["pub"],
-                        cvmfs_server=SERVER)
+    cfg = config.Config(
+        dst=None, kappa_csv=None, release="ana.590", distro="Ubuntu", cvmfs_key=keys["pub"], cvmfs_server=SERVER
+    )
     monkeypatch.setattr(install, "CVMFS_RELEASE_SHA256", hashlib.sha256(DEB).hexdigest())
     monkeypatch.setattr(install, "APPTAINER_SHA256_TRIXIE", hashlib.sha256(DEB).hexdigest())
     fetched = []
@@ -112,6 +121,7 @@ def machine(tmp_path, monkeypatch, keys):
     def fetch(url: str) -> bytes:
         fetched.append(url)
         return keys["whitelist"] if url.endswith("/.cvmfswhitelist") else DEB
+
     return {"cfg": cfg, "calls": calls, "fetch": fetch, "fetched": fetched, "tmp": tmp_path}
 
 
@@ -195,8 +205,9 @@ def test_missing_key_config(machine):
 
 def test_bad_key_installs_nothing(machine, keys, monkeypatch):
     monkeypatch.setattr(install, "have", lambda tool: False)
-    cfg = config.Config(dst=None, kappa_csv=None, release="ana.590", distro="Ubuntu", cvmfs_key=keys["other_pub"],
-                        cvmfs_server=SERVER)
+    cfg = config.Config(
+        dst=None, kappa_csv=None, release="ana.590", distro="Ubuntu", cvmfs_key=keys["other_pub"], cvmfs_server=SERVER
+    )
     with pytest.raises(Fail) as e:
         install.install(cfg, machine["fetch"])
     assert str(e.value) == "FAIL install: key: signature does NOT match"
@@ -219,6 +230,7 @@ def test_noble_fallback(machine, monkeypatch, capsys):
 
 def test_cli_install(machine, monkeypatch, capsys):
     from kfpcheck import cli
+
     set_up(machine)
     monkeypatch.setattr(config, "load", lambda: machine["cfg"])
     monkeypatch.setattr(install, "urllib_fetch", machine["fetch"])

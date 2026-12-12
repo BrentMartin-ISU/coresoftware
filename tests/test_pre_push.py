@@ -1,5 +1,6 @@
 """hooks/pre_push.py: clang-tidy on the lines a pushed branch changed. WSL is replaced by a fake tidy command
 (DEVTOOLS_TIDY_CMD) that prints canned JSON and records its arguments, so these tests run anywhere."""
+
 import json
 from pathlib import Path
 
@@ -34,8 +35,9 @@ def push(repo: Path, tmp_path: Path, monkeypatch):
     git(repo, "update-ref", "refs/remotes/upstream/master", "HEAD")
 
     def run(diagnostics=(), ci=("ci-a",), exit_code=0, stderr="", capsys=None):
-        (tmp_path / "out.json").write_text(json.dumps(
-            {"version": "LLVM version 20.1.8", "ci_checks": list(ci), "diagnostics": list(diagnostics)}))
+        (tmp_path / "out.json").write_text(
+            json.dumps({"version": "LLVM version 20.1.8", "ci_checks": list(ci), "diagnostics": list(diagnostics)})
+        )
         monkeypatch.setenv("FAKE_EXIT", str(exit_code))
         monkeypatch.setenv("FAKE_STDERR", stderr)
         monkeypatch.setenv("PRE_COMMIT_TO_REF", git(repo, "rev-parse", "HEAD").strip())
@@ -43,6 +45,7 @@ def push(repo: Path, tmp_path: Path, monkeypatch):
         rc = pre_push.main()
         argv = json.loads((tmp_path / "argv.json").read_text()) if (tmp_path / "argv.json").exists() else None
         return rc, argv
+
     return run
 
 
@@ -112,7 +115,7 @@ def test_not_head_skips(repo, push, capsys, monkeypatch):
     add_line_9(repo)
     first = git(repo, "rev-parse", "HEAD").strip()
     commit(repo, "a.txt", "x\n")
-    rc, argv = push([])  # sets PRE_COMMIT_TO_REF to HEAD; point it back at the older commit
+    _rc, _argv = push([])  # sets PRE_COMMIT_TO_REF to HEAD; point it back at the older commit
     monkeypatch.setenv("PRE_COMMIT_TO_REF", first)
     capsys.readouterr()
     assert pre_push.main() == 0 and "is not HEAD" in capsys.readouterr().err
@@ -153,8 +156,10 @@ def test_wsl_failure_refuses(repo, push, capsys):
 
 def test_wsl_error_on_stdout_is_named(repo, push, capsys, monkeypatch, tmp_path):
     # wsl.exe -d <missing distro>: exit 4294967295, its message on stdout in UTF-16, stderr empty
-    (tmp_path / "fake.py").write_text('import sys\nsys.stdout.buffer.write("There is no distribution with the '
-                                      'supplied name.\\r\\n".encode("utf-16-le"))\nsys.exit(-1)\n')
+    (tmp_path / "fake.py").write_text(
+        'import sys\nsys.stdout.buffer.write("There is no distribution with the '
+        'supplied name.\\r\\n".encode("utf-16-le"))\nsys.exit(-1)\n'
+    )
     add_line_9(repo)
     rc, _ = push([])
     err = capsys.readouterr().err

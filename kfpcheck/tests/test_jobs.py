@@ -1,5 +1,6 @@
 """One job of one side. The slow tests run the real container on the configured DST with the new build, the
 conditions table and the reference macros, copied into a test folder."""
+
 import csv
 import os
 import shutil
@@ -53,8 +54,12 @@ def log_of(name: str) -> str:
 
 
 def scopes_listed(name: str) -> list[str]:
-    p = subprocess.run(["systemctl", "--user", "list-units", "--all", "--plain", "--no-legend",
-                        f"kfpcheck-{os.getpid()}-{name}*"], capture_output=True, text=True, timeout=30)
+    p = subprocess.run(
+        ["systemctl", "--user", "list-units", "--all", "--plain", "--no-legend", f"kfpcheck-{os.getpid()}-{name}*"],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
     return p.stdout.split()
 
 
@@ -97,8 +102,11 @@ def test_symlink_in_output_refuses(side, tmp_path):
     decoy = tmp_path / "decoy"
     decoy.write_text("untouched\n")
     result = {}
-    job = threading.Thread(target=lambda: result.setdefault("rc", jobs.run_side(
-        "t-unsafe", prefix, 20, conditions, macros=macros, timeout=40)))
+    job = threading.Thread(
+        target=lambda: result.setdefault(
+            "rc", jobs.run_side("t-unsafe", prefix, 20, conditions, macros=macros, timeout=40)
+        )
+    )
     job.start()
     out = config.SHM / "run" / "t-unsafe"
     for _ in range(300):  # the output folder is fresh once the container's /tmp exists
@@ -146,6 +154,7 @@ def recorded_side(tmp_path, monkeypatch):
         seen["files"] = sorted(p.name for p in ref.iterdir())
         Path(log).write_text("done\n")
         return 0
+
     monkeypatch.setattr(jobs, "in_container", in_container)
     return seen
 

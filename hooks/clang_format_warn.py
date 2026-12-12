@@ -3,6 +3,7 @@
 Uses git-clang-format and clang-format pinned in .venv (20.1.8, the sPHENIX stack's LLVM), with the repo's
 .clang-format. DEVTOOLS_CLANG_FORMAT_DIR names another folder holding both (the tests use it).
 """
+
 import os
 import subprocess
 import sys

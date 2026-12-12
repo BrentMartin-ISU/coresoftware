@@ -1,4 +1,5 @@
 """kfpcheck.config: the harness's settings from config.local.toml, and its folders (side by side with the old one)."""
+
 from pathlib import Path
 
 import pytest
@@ -33,8 +34,15 @@ def test_paths():
     assert config.LOCK == config.WORK / "check.lock"
 
 
-@pytest.mark.parametrize("line", ["KFPCHECK_CDB_TIMESTAMP = 'abc'", "KFPCHECK_PROXY_PORT = 70000",
-                                  "KFPCHECK_PROXY_PORT = 0", "KFPCHECK_CDB_TIMESTAMP = '-5'"])
+@pytest.mark.parametrize(
+    "line",
+    [
+        "KFPCHECK_CDB_TIMESTAMP = 'abc'",
+        "KFPCHECK_PROXY_PORT = 70000",
+        "KFPCHECK_PROXY_PORT = 0",
+        "KFPCHECK_CDB_TIMESTAMP = '-5'",
+    ],
+)
 def test_keys_validated(tmp_path, monkeypatch, line):
     f = tmp_path / "c.toml"
     f.write_text(line + "\n")

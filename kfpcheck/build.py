@@ -4,6 +4,7 @@ RAM; it counts only if the library was installed, and a failed build leaves no p
 a marker file last, and only a prefix with that marker is "cached": a build stopped half-way (Ctrl+C during make
 install, kill -9) may leave the library without the rest, and is rebuilt. Pruning touches only base-* folders under the work folder.
 """
+
 import re
 import subprocess
 import time
@@ -48,9 +49,13 @@ def build(src: Path, prefix: Path, log: Path) -> bool:
     bdir = jobs.shmdir(f"build-{prefix.name}")
     try:
         rc = jobs.in_container(
-            f"build-{prefix.name.replace('.', '_')}", 1800,
+            f"build-{prefix.name.replace('.', '_')}",
+            1800,
             [("rw", Path(src)), ("rw", bdir), ("rw", prefix), ("ro", BUILD_SCRIPT.parent)],
-            BUILD_SCRIPT, [config.SETUP, config.load().release, src, bdir, prefix, MAKE_JOBS], log=log)
+            BUILD_SCRIPT,
+            [config.SETUP, config.load().release, src, bdir, prefix, MAKE_JOBS],
+            log=log,
+        )
     finally:
         jobs.remove_tree(bdir)
     if rc != 0 or not (prefix / LIB).is_file():

@@ -1,5 +1,6 @@
 """kfpcheck.conditions: the conditions table, the tunnel's proxy and the dump. All fast but test_real_dump, which
 runs only when the tunnel is up."""
+
 import os
 import time
 
@@ -37,28 +38,34 @@ def table(text=GOOD, days=0):
     return t
 
 
-@pytest.mark.parametrize("lines, state", [
-    (f"{UP}\nLISTEN 0 128 [::1]:{PORT} [::]:*", "loopback"),
-    (f"LISTEN 0 128 0.0.0.0:{PORT} 0.0.0.0:*", "exposed"),
-    (f"LISTEN 0 128 *:{PORT} *:*", "exposed"),
-    (f"{UP}\nLISTEN 0 128 192.168.1.5:{PORT} 0.0.0.0:*", "exposed"),
-    (f"LISTEN 0 128 [::]:{PORT} [::]:*", "exposed"),
-    ("", "none"),
-])
+@pytest.mark.parametrize(
+    "lines, state",
+    [
+        (f"{UP}\nLISTEN 0 128 [::1]:{PORT} [::]:*", "loopback"),
+        (f"LISTEN 0 128 0.0.0.0:{PORT} 0.0.0.0:*", "exposed"),
+        (f"LISTEN 0 128 *:{PORT} *:*", "exposed"),
+        (f"{UP}\nLISTEN 0 128 192.168.1.5:{PORT} 0.0.0.0:*", "exposed"),
+        (f"LISTEN 0 128 [::]:{PORT} [::]:*", "exposed"),
+        ("", "none"),
+    ],
+)
 def test_proxy_state(setup, lines, state):
     assert conditions.proxy_state(lines) == state
 
 
-@pytest.mark.parametrize("text, ok", [
-    (GOOD, True),
-    ("X /cvmfs/sphenix.sdcc.bnl.gov/calibrations/../../etc/passwd\n", False),
-    ("X /home/me/evil.root\n", False),
-    ("X /cvmfs/sphenix.sdcc.bnl.gov/calibrationsX/a.root\n", False),
-    ("X\n", False),
-    ("X /cvmfs/sphenix.sdcc.bnl.gov/calibrations/a.root extra\n", False),
-    ("", False),
-    ("# only a comment\n", False),
-])
+@pytest.mark.parametrize(
+    "text, ok",
+    [
+        (GOOD, True),
+        ("X /cvmfs/sphenix.sdcc.bnl.gov/calibrations/../../etc/passwd\n", False),
+        ("X /home/me/evil.root\n", False),
+        ("X /cvmfs/sphenix.sdcc.bnl.gov/calibrationsX/a.root\n", False),
+        ("X\n", False),
+        ("X /cvmfs/sphenix.sdcc.bnl.gov/calibrations/a.root extra\n", False),
+        ("", False),
+        ("# only a comment\n", False),
+    ],
+)
 def test_validate(tmp_path, text, ok):
     f = tmp_path / "t.txt"
     f.write_text(text)
@@ -73,15 +80,18 @@ def test_table_path(setup):
     assert conditions.table_path() == config.WORK / "conditions" / f"newcdbtag_123_{config.load().release}.txt"
 
 
-@pytest.mark.parametrize("days, lines, offline, refresh, want", [
-    (0, UP, False, False, "use"),
-    (0, "", False, False, "use"),
-    (10, UP, False, False, "refresh"),
-    (10, "", False, False, "stale"),
-    (None, UP, False, False, "refresh"),
-    (0, UP, False, True, "refresh"),
-    (10, UP, True, False, "use"),
-])
+@pytest.mark.parametrize(
+    "days, lines, offline, refresh, want",
+    [
+        (0, UP, False, False, "use"),
+        (0, "", False, False, "use"),
+        (10, UP, False, False, "refresh"),
+        (10, "", False, False, "stale"),
+        (None, UP, False, False, "refresh"),
+        (0, UP, False, True, "refresh"),
+        (10, UP, True, False, "use"),
+    ],
+)
 def test_plan(setup, monkeypatch, days, lines, offline, refresh, want):
     ss(monkeypatch, lines)
     if days is not None:
@@ -89,12 +99,15 @@ def test_plan(setup, monkeypatch, days, lines, offline, refresh, want):
     assert conditions.plan(offline, refresh) == want
 
 
-@pytest.mark.parametrize("days, lines, offline, refresh, message", [
-    (None, "", False, False, "FAIL conditions: no conditions table"),
-    (0, "", False, True, "FAIL conditions: --refresh needs the tunnel"),
-    (None, UP, True, False, "FAIL conditions: no conditions table"),
-    (0, f"LISTEN 0 128 0.0.0.0:{PORT} 0.0.0.0:*", False, False, "not loopback-only"),
-])
+@pytest.mark.parametrize(
+    "days, lines, offline, refresh, message",
+    [
+        (None, "", False, False, "FAIL conditions: no conditions table"),
+        (0, "", False, True, "FAIL conditions: --refresh needs the tunnel"),
+        (None, UP, True, False, "FAIL conditions: no conditions table"),
+        (0, f"LISTEN 0 128 0.0.0.0:{PORT} 0.0.0.0:*", False, False, "not loopback-only"),
+    ],
+)
 def test_plan_fails(setup, monkeypatch, days, lines, offline, refresh, message):
     ss(monkeypatch, lines)
     if days is not None:
@@ -125,6 +138,7 @@ def fake_dump(calls: list, write: str | None, rc: int = 0):
             open(args[-1], "w").write(write)
         log.write_text("dump log\n")
         return rc
+
     return run
 
 
@@ -170,8 +184,10 @@ def test_short_dump_keeps_table(setup, monkeypatch):
     t = table(full)
     assert conditions.dump(t, setup / "dump.log") is False
     assert t.read_text() == full
-    assert "KFPCHECK_SHORT_TABLE" in (setup / "dump.log").read_text() and "TPC_DEDX_FITPARAM" in \
-        (setup / "dump.log").read_text()
+    assert (
+        "KFPCHECK_SHORT_TABLE" in (setup / "dump.log").read_text()
+        and "TPC_DEDX_FITPARAM" in (setup / "dump.log").read_text()
+    )
 
 
 def test_invalid_dump_keeps_table(setup, monkeypatch):
@@ -215,5 +231,11 @@ def test_real_dump(tmp_path):
     assert conditions.dump(out, tmp_path / "dump.log"), (tmp_path / "dump.log").read_text()[-2000:]
     assert conditions.validate(out) is None
     keys = {line.split()[0] for line in out.read_text().splitlines() if line and not line.startswith("#")}
-    assert {"Tracking_Geometry", "TPC_DEDX_FITPARAM", "ACTSGEOMETRYCONFIG", "ACTSMATERIALMAP", "TRACKINGALIGNMENT",
-            "FIELDMAP_TRACKING"} <= keys
+    assert {
+        "Tracking_Geometry",
+        "TPC_DEDX_FITPARAM",
+        "ACTSGEOMETRYCONFIG",
+        "ACTSMATERIALMAP",
+        "TRACKINGALIGNMENT",
+        "FIELDMAP_TRACKING",
+    } <= keys

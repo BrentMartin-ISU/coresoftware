@@ -6,6 +6,7 @@ kfpcheck install
 One line per stage ("stage: text") or "FAIL <stage>: <reason>"; exit 0 PASS, 3 CHANGED, 1 FAIL. This module holds
 the arguments and the preflight; the stages after it are in check.py.
 """
+
 import os
 import re
 import shutil
@@ -19,7 +20,7 @@ from kfpcheck.errors import Fail
 from kfpcheck.lock import Busy, Lock
 
 DST_EVENTS = 989
-MIN_FREE = 20 * 1000 ** 3
+MIN_FREE = 20 * 1000**3
 KEEP_RUNS = 10
 COUNT = re.compile(r"[1-9][0-9]*")
 SHA = re.compile(r"[0-9a-fA-F]{7,40}")
@@ -47,8 +48,11 @@ def parse(args: list[str]) -> Options:
                 raise Fail("args", "--base needs a commit sha (7-40 hex digits)")
             o.base, i = args[i + 1], i + 1
         elif a in ("--offline", "--refresh", "--no-scenarios"):
-            setattr(o, {"--offline": "offline", "--refresh": "refresh", "--no-scenarios": "scenarios"}[a],
-                    a != "--no-scenarios")
+            setattr(
+                o,
+                {"--offline": "offline", "--refresh": "refresh", "--no-scenarios": "scenarios"}[a],
+                a != "--no-scenarios",
+            )
         else:
             raise Fail("args", "unknown argument (use --events N, --offline, --refresh, --no-scenarios, --base SHA)")
         i += 1
@@ -58,7 +62,7 @@ def parse(args: list[str]) -> Options:
 
 
 def human(n: int) -> str:
-    return f"{n / 2 ** 30:.1f}GiB"
+    return f"{n / 2**30:.1f}GiB"
 
 
 def free_bytes() -> int:

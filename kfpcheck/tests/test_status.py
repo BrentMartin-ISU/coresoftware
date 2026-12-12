@@ -1,8 +1,8 @@
 """kfpcheck status: read-only, with the work folder, stack, lock and systemd faked; the lock holder is found
 through the real /proc/locks."""
+
 import os
 import subprocess
-from pathlib import Path
 
 import pytest
 
@@ -23,6 +23,7 @@ def machine(tmp_path, monkeypatch):
     def systemctl(*args):
         calls.append(args)
         return subprocess.CompletedProcess(args, 0, "", "")
+
     monkeypatch.setattr(jobs, "_systemctl", systemctl)
     fake = tmp_path / "bin"
     fake.mkdir()
@@ -38,7 +39,7 @@ def line(kind: str) -> str:
 
 
 def test_status_leaves_running_check_alone(machine):
-    tmp, calls = machine
+    _tmp, calls = machine
     (config.SHM / "run").mkdir(parents=True)
     with Lock() as held:
         assert line("running").startswith(f"running: a check holds the lock (pid {os.getpid()})")
@@ -57,12 +58,14 @@ def test_no_check_running(machine):
 
 
 def test_scopes_and_processes_listed(machine, monkeypatch):
-    tmp, calls = machine
-    monkeypatch.setattr(jobs, "_systemctl", lambda *a: subprocess.CompletedProcess(
-        a, 0, "kfpcheck-123-new.scope loaded active running x\n", ""))
+    tmp, _calls = machine
+    monkeypatch.setattr(
+        jobs,
+        "_systemctl",
+        lambda *a: subprocess.CompletedProcess(a, 0, "kfpcheck-123-new.scope loaded active running x\n", ""),
+    )
     (tmp / "bin" / "pgrep").write_text("#!/bin/sh\necho '41 root.exe -b'\necho '42 squashfuse_ll x'\n")
-    assert line("running") == ("running: no check; scopes: kfpcheck-123-new.scope; "
-                               "job processes: 2 (41 42)")
+    assert line("running") == ("running: no check; scopes: kfpcheck-123-new.scope; job processes: 2 (41 42)")
 
 
 def test_last_run_line(machine):
@@ -110,8 +113,9 @@ def test_releases(machine):
 
 @pytest.mark.slow
 def test_status_real():
-    p = subprocess.run(["python3", "-m", "kfpcheck", "status"], cwd=config.PACKAGE.parent, capture_output=True,
-                       text=True, timeout=120)
+    p = subprocess.run(
+        ["python3", "-m", "kfpcheck", "status"], cwd=config.PACKAGE.parent, capture_output=True, text=True, timeout=120
+    )
     print(p.stdout)
     assert p.returncode == 0, p.stderr
     kinds = [x.split(":")[0] for x in p.stdout.splitlines() if not x.startswith(" ")]

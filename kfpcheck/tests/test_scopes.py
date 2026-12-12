@@ -1,4 +1,5 @@
 """Scopes (every process of a stage, stopped as one), the RAM work area, and the container command."""
+
 import os
 import subprocess
 import time
@@ -10,8 +11,12 @@ from kfpcheck import config, jobs
 
 
 def units(pattern: str, *flags: str) -> list[str]:
-    p = subprocess.run(["systemctl", "--user", "list-units", "--plain", "--no-legend", *flags, pattern],
-                       capture_output=True, text=True, timeout=30)
+    p = subprocess.run(
+        ["systemctl", "--user", "list-units", "--plain", "--no-legend", *flags, pattern],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
     return [line.split()[0] for line in p.stdout.splitlines() if line.strip()]
 
 
@@ -22,8 +27,11 @@ def areas(tmp_path, monkeypatch):
     work.mkdir()
     monkeypatch.setattr(config, "WORK", work)
     monkeypatch.setattr(config, "SHM", shm)
-    monkeypatch.setattr(config, "load", lambda: config.Config(dst=tmp_path / "dst" / "f.root", kappa_csv=None,
-                                                              release="ana.590", distro="Ubuntu"))
+    monkeypatch.setattr(
+        config,
+        "load",
+        lambda: config.Config(dst=tmp_path / "dst" / "f.root", kappa_csv=None, release="ana.590", distro="Ubuntu"),
+    )
     (tmp_path / "dst").mkdir()
     return work, shm
 
@@ -51,8 +59,12 @@ def test_sweep_only_dead_owners():
     reaped.wait(timeout=10)
     live = subprocess.Popen(["sleep", "60"])
     dead_unit, live_unit = f"kfpcheck-{reaped.pid}-s", f"kfpcheck-{live.pid}-s"
-    started = [subprocess.Popen(["systemd-run", "--user", "--scope", f"--unit={u}", "-q", "sleep", "60"],
-                                start_new_session=True) for u in (dead_unit, live_unit)]
+    started = [
+        subprocess.Popen(
+            ["systemd-run", "--user", "--scope", f"--unit={u}", "-q", "sleep", "60"], start_new_session=True
+        )
+        for u in (dead_unit, live_unit)
+    ]
     try:
         for _ in range(50):
             if len(units("kfpcheck-*-s.scope")) >= 2:
@@ -100,8 +112,15 @@ def test_bind_allow_list(areas, tmp_path):
     work, _ = areas
     (work / "ok").mkdir()
     (work / "to-etc").symlink_to("/etc")
-    for bad in ["/etc", "relative/path", f"{work}/a,b", f"{work}/ok/../ok", f"{work}/a:b", f"{work}/to-etc",
-                f"{work}/missing"]:
+    for bad in [
+        "/etc",
+        "relative/path",
+        f"{work}/a,b",
+        f"{work}/ok/../ok",
+        f"{work}/a:b",
+        f"{work}/to-etc",
+        f"{work}/missing",
+    ]:
         assert jobs.bind_ok(bad) is None, bad
     assert jobs.bind_ok(work / "ok") == (work / "ok").resolve()
     assert jobs.bind_ok(tmp_path / "dst") == (tmp_path / "dst").resolve()
@@ -117,9 +136,27 @@ def test_container_argv_shape(areas):
     ctmp = shm / "ctmp-abcd1234"
     ctmp.mkdir()
     assert jobs.container_argv([("ro", a), ("rw", b)], ctmp, a / "run_job.sh", ["x", "1"]) == [
-        "apptainer", "exec", "--no-home", "--no-mount", "tmp,cwd", "--pwd", "/tmp", "-B", "/cvmfs",
-        "-B", f"{ctmp}:/tmp", "-B", f"{a.resolve()}:{a}:ro", "-B", f"{b.resolve()}:{b}:rw",
-        str(config.SIF), "bash", str(a / "run_job.sh"), "x", "1"]
+        "apptainer",
+        "exec",
+        "--no-home",
+        "--no-mount",
+        "tmp,cwd",
+        "--pwd",
+        "/tmp",
+        "-B",
+        "/cvmfs",
+        "-B",
+        f"{ctmp}:/tmp",
+        "-B",
+        f"{a.resolve()}:{a}:ro",
+        "-B",
+        f"{b.resolve()}:{b}:rw",
+        str(config.SIF),
+        "bash",
+        str(a / "run_job.sh"),
+        "x",
+        "1",
+    ]
     with pytest.raises(ValueError):
         jobs.container_argv([("rx", a)], ctmp, a / "s.sh", [])
     with pytest.raises(ValueError):
@@ -130,7 +167,7 @@ def test_container_argv_shape(areas):
 
 def test_unreadable_folder_is_unsafe_and_removable(areas, tmp_path):
     """A job can chmod 000 a folder in its output: the check must see it as unsafe, and still clear it."""
-    _, shm = areas
+    _, _shm = areas
     out = jobs.shmdir("run/j")
     hidden = out / "d"
     hidden.mkdir()

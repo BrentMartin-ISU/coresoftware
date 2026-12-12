@@ -33,6 +33,16 @@ repos:
         pass_filenames: false
         always_run: true
         verbose: true
+      - id: ruff-check
+        name: ruff check on dev-tools Python (unused names, likely bugs, import order)
+        language: unsupported
+        entry: python ../coresoftware-devtools/hooks/ruff_hook.py check
+        files: ^(hooks|tidy|kfpcheck|tests)/.*\.py$
+      - id: ruff-format
+        name: ruff format on dev-tools Python (rewrites the files; add them again)
+        language: unsupported
+        entry: python ../coresoftware-devtools/hooks/ruff_hook.py format
+        files: ^(hooks|tidy|kfpcheck|tests)/.*\.py$
       - id: no-pr-refs
         name: no PR or issue references in the message (GitHub links them permanently; write "PR 4554" or the title)
         language: pygrep
@@ -45,4 +55,12 @@ repos:
         pass_filenames: false
         always_run: true
         verbose: true
+        stages: [pre-push]
+      - id: pip-audit
+        name: pip-audit on dev-tools' pinned dependencies (warns only when offline)
+        language: unsupported
+        entry: python ../coresoftware-devtools/hooks/pip_audit_check.py
+        files: ^(hooks|tidy|kfpcheck|tests|requirements-[a-z]+\.txt)
+        verbose: true
+        pass_filenames: false
         stages: [pre-push]

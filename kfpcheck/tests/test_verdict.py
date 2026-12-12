@@ -1,5 +1,6 @@
 """kfpcheck.verdict: grading base against new, the CPU repeat, the history row and the verdict line. Every case of the
 old test_perf.sh, plus the memory rule (full runs only) and the CPU repeat."""
+
 import pytest
 
 from kfpcheck import verdict
@@ -85,19 +86,24 @@ def test_physics():
 
 
 def test_yield_from_zero_lost_and_unconfigured():
-    lines = [phys("base", 0, 0, "n/a", "n/a", "n/a"), phys("new", 5, 4, "1.8650", "0.0100", "n/a"),
-             "KFPPHYS Xi not configured"]
+    lines = [
+        phys("base", 0, 0, "n/a", "n/a", "n/a"),
+        phys("new", 5, 4, "1.8650", "0.0100", "n/a"),
+        "KFPPHYS Xi not configured",
+    ]
     g = verdict.grade(perf(100, 10**9, 0.1), perf(100, 10**9, 0.1), lines, FULL)
     assert "Kpi yield 0 → 4 (new) improved" in g.flags
     assert "Xi not configured" in g.notes
-    g = verdict.grade(perf(100, 10**9, 0.1), perf(100, 10**9, 0.1),
-                      [phys("base", 50, 40, "1.8650", "0.0100", "n/a")], FULL)
+    g = verdict.grade(
+        perf(100, 10**9, 0.1), perf(100, 10**9, 0.1), [phys("base", 50, 40, "1.8650", "0.0100", "n/a")], FULL
+    )
     assert "Kpi yield 40 → 0 (-100.0%) degraded" in g.flags
 
 
 def test_summary_error_counts_degraded():
-    g = verdict.grade(perf(100, 10**9, 0.1), perf(100, 10**9, 0.1), ["KFPPHYS Kpi new error=missing_leaf_D0_mass"],
-                      FULL)
+    g = verdict.grade(
+        perf(100, 10**9, 0.1), perf(100, 10**9, 0.1), ["KFPPHYS Kpi new error=missing_leaf_D0_mass"], FULL
+    )
     assert "Kpi new error=missing_leaf_D0_mass" in text(g) and g.degraded == 1
 
 
@@ -114,11 +120,14 @@ def test_cpu_confirmed_kept():
     assert "cpu confirmed by the repeat: cpu 100 → 120 (+20.0%) degraded" in g.notes
 
 
-@pytest.mark.parametrize("repeat_new, load, shown", [
-    (102, 0.1, "under threshold"),
-    (85, 0.1, "cpu 100 → 85 (-15.0%) improved"),
-    (130, 0.9, "cpu 100 → 130 (+30.0%) unreliable (machine busy)"),
-])
+@pytest.mark.parametrize(
+    "repeat_new, load, shown",
+    [
+        (102, 0.1, "under threshold"),
+        (85, 0.1, "cpu 100 → 85 (-15.0%) improved"),
+        (130, 0.9, "cpu 100 → 130 (+30.0%) unreliable (machine busy)"),
+    ],
+)
 def test_cpu_unconfirmed_dropped(repeat_new, load, shown):
     first = verdict.grade(perf(100, 10**9, 0.1), perf(115, 10**9, 0.1), SAME, FULL)
     again = verdict.grade(perf(100, 10**9, 0.1), perf(repeat_new, 10**9, load), [], FULL)
@@ -135,24 +144,42 @@ def test_no_cpu_flag_no_change():
 def test_verdict_lines():
     g = verdict.Grades()
     assert verdict.verdict(False, g, False, LABEL) == (f"PASS {LABEL}", 0)
-    assert verdict.verdict(False, verdict.Grades(unreliable=True), False, LABEL) == \
-        (f"PASS {LABEL} — CPU not graded (machine busy)", 0)
+    assert verdict.verdict(False, verdict.Grades(unreliable=True), False, LABEL) == (
+        f"PASS {LABEL} — CPU not graded (machine busy)",
+        0,
+    )
     assert verdict.verdict(False, g, True, LABEL) == (f"PASS {LABEL} — CPU change not confirmed by the repeat", 0)
-    assert verdict.verdict(False, verdict.Grades(unreliable=True), True, LABEL)[0] == \
-        f"PASS {LABEL} — CPU not graded (machine busy); CPU change not confirmed by the repeat"
-    assert verdict.verdict(False, verdict.Grades(improved=1, degraded=2), False, LABEL) == \
-        (f"CHANGED: 1 improved, 2 degraded — {LABEL}", 3)
+    assert (
+        verdict.verdict(False, verdict.Grades(unreliable=True), True, LABEL)[0]
+        == f"PASS {LABEL} — CPU not graded (machine busy); CPU change not confirmed by the repeat"
+    )
+    assert verdict.verdict(False, verdict.Grades(improved=1, degraded=2), False, LABEL) == (
+        f"CHANGED: 1 improved, 2 degraded — {LABEL}",
+        3,
+    )
     assert verdict.verdict(True, g, False, LABEL)[1] == 3
-    assert verdict.verdict(True, verdict.Grades(unreliable=True), False, LABEL)[0] == \
-        f"CHANGED: 0 improved, 0 degraded — {LABEL} — CPU not graded (machine busy)"
+    assert (
+        verdict.verdict(True, verdict.Grades(unreliable=True), False, LABEL)[0]
+        == f"CHANGED: 0 improved, 0 degraded — {LABEL} — CPU not graded (machine busy)"
+    )
 
 
 def test_history(tmp_path):
     lines = [phys("base", 183, 100, "1.8650", "0.0100", "n/a"), phys("new", 183, 101, "1.8650", "0.0101", "n/a")]
-    row = verdict.history_row("20261211-120000", "a861335", "working tree (3 files changed)", 20, "offline",
-                              perf(100, 10, 0.1, 20), perf(110, 11, 0.2), lines)
-    assert row == ("20261211-120000,a861335,working tree (3 files changed),20,offline,100,20,10,0.1,110,,11,0.2,"
-                   "Kpi:100:0.0100/101:0.0101")
+    row = verdict.history_row(
+        "20261211-120000",
+        "a861335",
+        "working tree (3 files changed)",
+        20,
+        "offline",
+        perf(100, 10, 0.1, 20),
+        perf(110, 11, 0.2),
+        lines,
+    )
+    assert row == (
+        "20261211-120000,a861335,working tree (3 files changed),20,offline,100,20,10,0.1,110,,11,0.2,"
+        "Kpi:100:0.0100/101:0.0101"
+    )
     h = tmp_path / "perf_history.csv"
     verdict.append_history(h, row)
     verdict.append_history(h, row)

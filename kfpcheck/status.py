@@ -2,6 +2,7 @@
 could pin. It only reads: it never takes the lock (a check starting at that moment would be refused), stops a
 scope or touches the RAM area, so it is safe while a check runs.
 """
+
 import os
 import re
 import subprocess
@@ -30,8 +31,10 @@ def setup_line() -> str:
         mounted = repo.is_dir() and any(os.scandir(repo))
     except OSError:
         mounted = False
-    return (f"setup: {_first_line(['cvmfs2', '--version'])}, {_first_line(['apptainer', '--version'])}, "
-            f"{repo} {'mounted' if mounted else 'NOT mounted'}")
+    return (
+        f"setup: {_first_line(['cvmfs2', '--version'])}, {_first_line(['apptainer', '--version'])}, "
+        f"{repo} {'mounted' if mounted else 'NOT mounted'}"
+    )
 
 
 def lock_holder() -> int | None:
@@ -52,12 +55,17 @@ def lock_holder() -> int | None:
 def running_line() -> str:
     pid = lock_holder()
     head = f"a check holds the lock (pid {pid})" if pid is not None else "no check"
-    units = [row.split()[0] for row in jobs._systemctl("list-units", "--plain", "--no-legend",
-                                                       "--state=active,activating,deactivating",
-                                                       "kfpcheck-*").stdout.splitlines() if row.strip()]
+    units = [
+        row.split()[0]
+        for row in jobs._systemctl(
+            "list-units", "--plain", "--no-legend", "--state=active,activating,deactivating", "kfpcheck-*"
+        ).stdout.splitlines()
+        if row.strip()
+    ]
     try:
-        p = subprocess.run(["pgrep", "-a", "-u", str(os.getuid()), "-f", JOB_PROCESSES], capture_output=True,
-                           text=True, timeout=20)
+        p = subprocess.run(
+            ["pgrep", "-a", "-u", str(os.getuid()), "-f", JOB_PROCESSES], capture_output=True, text=True, timeout=20
+        )
         pids = [row.split()[0] for row in p.stdout.splitlines() if row.strip()]
         procs = f"{len(pids)} ({' '.join(pids)})" if pids else "none"
     except (OSError, subprocess.TimeoutExpired):
@@ -93,7 +101,7 @@ def build_lines() -> list[str]:
     for p in folders:
         done = (p / build.DONE).is_file() if p.name.startswith("base-") else (p / compare.LIB).is_file()
         age = int((time.time() - p.stat().st_mtime) // 86400)
-        lines.append(f"  {p.name}: {'complete' if done else 'incomplete'}, {_size(p) / 2 ** 20:.0f}MiB, {age} days old")
+        lines.append(f"  {p.name}: {'complete' if done else 'incomplete'}, {_size(p) / 2**20:.0f}MiB, {age} days old")
     return lines
 
 
@@ -103,8 +111,11 @@ def releases_line() -> str:
     except config.ConfigError as e:
         return f"releases: cannot read the pin ({e})"
     rel = config.STACK / "release"
-    names = sorted((p for p in rel.iterdir() if ANA.fullmatch(p.name)), key=lambda p: int(p.name[4:])) \
-        if rel.is_dir() else []
+    names = (
+        sorted((p for p in rel.iterdir() if ANA.fullmatch(p.name)), key=lambda p: int(p.name[4:]))
+        if rel.is_dir()
+        else []
+    )
     complete = [p.name for p in names if (p / "lib64").is_dir()]
     pin = rel / pinned
     state = "complete" if (pin / "lib64").is_dir() else "incomplete" if pin.is_dir() else "missing"

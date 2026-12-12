@@ -3,6 +3,7 @@ Fail ("FAIL <stage>: <reason> (log: <path>)"), which cli.check prints. The last 
 or CHANGED (exit 3). Nothing earlier than the verdict can print PASS, and the verdict is reached only after both
 sides passed the completeness gate and the comparison finished.
 """
+
 import os
 import re
 import shutil
@@ -37,11 +38,15 @@ def stage_conditions(options, run: Path) -> Path:
         elif not table.exists():
             raise fail("conditions", "the dump through the tunnel failed and there is no table", log)
         else:
-            say(f"conditions: WARNING the dump through the tunnel failed, using the table from "
-                f"{conditions.age_days(table)} days ago (log: {log})")
+            say(
+                f"conditions: WARNING the dump through the tunnel failed, using the table from "
+                f"{conditions.age_days(table)} days ago (log: {log})"
+            )
     elif plan == "stale":
-        say(f"conditions: WARNING the table is {conditions.age_days(table)} days old and the tunnel is down: using "
-            "it (start the tunnel to refresh)")
+        say(
+            f"conditions: WARNING the table is {conditions.age_days(table)} days old and the tunnel is down: using "
+            "it (start the tunnel to refresh)"
+        )
     else:
         say(f"conditions: table from {conditions.age_days(table)} days ago")
     return table
@@ -82,8 +87,10 @@ def stage_builds(sha: str, new_src: Path | None, run: Path) -> tuple[Path, Path]
         try:
             repo.export_new(src, new_src)
         except (repo.RepoError, OSError):
-            raise fail("build new", f"cannot copy {new_src}" if new_src else
-                       "cannot copy the working tree (symlink in the package?)") from None
+            raise fail(
+                "build new",
+                f"cannot copy {new_src}" if new_src else "cannot copy the working tree (symlink in the package?)",
+            ) from None
         if not build.build(src, build.NEW_PREFIX, run / "build-new.log"):
             raise fail("build new", "build failed", run / "build-new.log")
     finally:
@@ -116,8 +123,10 @@ def run_checked(name: str, stage: str, prefix: Path, events: int, table: Path, r
         raise fail(stage, f"loaded {lib or 'no KFParticle library'}, expected {want}", log)
     if not any(line.startswith("Finished") for line in text.splitlines()):
         raise fail(stage, "job did not reach the end of the macro", log)
-    for src, dst in ((out / "perf.txt", run / f"perf-{name}.txt"),
-                     (host / "cpu_monitor.csv", run / f"cpu_monitor-{name}.csv")):
+    for src, dst in (
+        (out / "perf.txt", run / f"perf-{name}.txt"),
+        (host / "cpu_monitor.csv", run / f"cpu_monitor-{name}.csv"),
+    ):
         if src.is_file() and not src.is_symlink():
             shutil.copyfile(src, dst)
     say(f"{stage}: ok {since(t0)}")
@@ -153,18 +162,20 @@ def stage_compare(base_dir: Path, new_dir: Path, run: Path) -> bool:
     return True
 
 
-def stage_perf(dirs: tuple[Path, Path], prefixes: tuple[Path, Path], events: int, table: Path,
-               run: Path) -> verdict.Grades:
+def stage_perf(
+    dirs: tuple[Path, Path], prefixes: tuple[Path, Path], events: int, table: Path, run: Path
+) -> verdict.Grades:
     text = (run / "compare.log").read_text(errors="replace")
     phys = [line for line in text.splitlines() if line.startswith("KFPPHYS ")]
     g = verdict.grade(verdict.read_perf(dirs[0]), verdict.read_perf(dirs[1]), phys, events)
     if g.cpu_flag:
         # CPU time is noisy: both sides once more; the flag stands only if the repeat agrees in direction
-        again = (run_checked("base-repeat", "run base (repeat)", prefixes[0], events, table, run),
-                 run_checked("new-repeat", "run new (repeat)", prefixes[1], events, table, run))
+        again = (
+            run_checked("base-repeat", "run base (repeat)", prefixes[0], events, table, run),
+            run_checked("new-repeat", "run new (repeat)", prefixes[1], events, table, run),
+        )
         gate(*again, events, prefixes, run)
-        g = verdict.confirm_cpu(g, verdict.grade(verdict.read_perf(again[0]), verdict.read_perf(again[1]), [],
-                                                 events))
+        g = verdict.confirm_cpu(g, verdict.grade(verdict.read_perf(again[0]), verdict.read_perf(again[1]), [], events))
     for line in g.flags + g.notes:
         say(f"  {line}")
     say(f"perf: {g.improved} improved, {g.degraded} degraded{', timing unreliable' if g.unreliable else ''}")
@@ -189,10 +200,22 @@ def stage_scenarios(prefix: Path, table: Path, run: Path) -> None:
 
 def stage_history(sha: str, label: str, events: int, dirs: tuple[Path, Path], run: Path) -> None:
     hist = config.WORK / "perf_history.csv"
-    phys = [line for line in (run / "compare.log").read_text(errors="replace").splitlines()
-            if line.startswith("KFPPHYS ")]
-    verdict.append_history(hist, verdict.history_row(time.strftime("%Y%m%d-%H%M%S"), sha[:7], label, events, MODE,
-                                                     verdict.read_perf(dirs[0]), verdict.read_perf(dirs[1]), phys))
+    phys = [
+        line for line in (run / "compare.log").read_text(errors="replace").splitlines() if line.startswith("KFPPHYS ")
+    ]
+    verdict.append_history(
+        hist,
+        verdict.history_row(
+            time.strftime("%Y%m%d-%H%M%S"),
+            sha[:7],
+            label,
+            events,
+            MODE,
+            verdict.read_perf(dirs[0]),
+            verdict.read_perf(dirs[1]),
+            phys,
+        ),
+    )
     ratios = []
     for row in hist.read_text().splitlines()[1:][-5:]:
         cols = row.split(",")
@@ -210,8 +233,10 @@ def run(options, run: Path) -> int:
     table = stage_conditions(options, run)
     sha, new_src, label = stage_base(options)
     prefixes = stage_builds(sha, new_src, run)
-    dirs = (run_checked("base", "run base", prefixes[0], options.events, table, run),
-            run_checked("new", "run new", prefixes[1], options.events, table, run))
+    dirs = (
+        run_checked("base", "run base", prefixes[0], options.events, table, run),
+        run_checked("new", "run new", prefixes[1], options.events, table, run),
+    )
     gate(*dirs, options.events, prefixes, run)
     changed = stage_compare(*dirs, run)
     cov = compare.coverage(dirs[0])

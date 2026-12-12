@@ -1,5 +1,6 @@
 """What the slow tests need on this machine, from the new harness's own work folder only: the new build and the
 conditions table."""
+
 import shutil
 from pathlib import Path
 

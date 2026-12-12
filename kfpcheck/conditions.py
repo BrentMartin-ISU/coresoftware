@@ -7,6 +7,7 @@ anything is dumped. A dump replaces the table only with a valid file that has ev
 failed or half dump leaves the old one.
 The timestamp, port and tunnel hint are private (config.local.toml).
 """
+
 import os
 import re
 import shutil
@@ -43,7 +44,7 @@ def _ss_output(port: int) -> str:
 
 
 def proxy_state(ss_lines: str | None = None) -> str:
-    """"loopback", "exposed" (any listener on the port beyond 127.0.0.1 and ::1) or "none"."""
+    """ "loopback", "exposed" (any listener on the port beyond 127.0.0.1 and ::1) or "none"."""
     port = _cfg("proxy_port").proxy_port
     if ss_lines is None:
         ss_lines = _ss_output(port)
@@ -65,16 +66,23 @@ def validate(path: Path) -> str | None:
         if not line.strip() or line.startswith("#"):
             continue
         fields = line.split()
-        if len(fields) != 2 or not KEY.fullmatch(fields[0]) or not fields[1].startswith(PAYLOAD_PREFIX) \
-                or ".." in fields[1]:
+        if (
+            len(fields) != 2
+            or not KEY.fullmatch(fields[0])
+            or not fields[1].startswith(PAYLOAD_PREFIX)
+            or ".." in fields[1]
+        ):
             return f"bad line {n}: {line}"
         good += 1
     return None if good else "no payload lines"
 
 
 def _keys(path: Path) -> set[str]:
-    return {line.split()[0] for line in Path(path).read_text(errors="replace").splitlines()
-            if line.strip() and not line.startswith("#")}
+    return {
+        line.split()[0]
+        for line in Path(path).read_text(errors="replace").splitlines()
+        if line.strip() and not line.startswith("#")
+    }
 
 
 def age_days(path: Path) -> int:
@@ -107,8 +115,10 @@ def plan(offline: bool, refresh: bool) -> str:
         return "refresh"
     if not table.exists():
         if not tunnel:
-            raise Fail("conditions", "no conditions table yet: run once with the tunnel up, without --offline; "
-                       + cfg.tunnel_hint)
+            raise Fail(
+                "conditions",
+                "no conditions table yet: run once with the tunnel up, without --offline; " + cfg.tunnel_hint,
+            )
         return "refresh"
     if offline or age_days(table) < MAX_DAYS:
         return "use"
@@ -122,15 +132,25 @@ def dump(out: Path, log: Path) -> bool:
     if _tunnel_state(cfg) != "loopback":
         return False
     proxy = f"socks5h://127.0.0.1:{cfg.proxy_port}"
-    env = {**os.environ, "ALL_PROXY": proxy, "HTTPS_PROXY": proxy, "https_proxy": proxy,
-           "NO_PROXY": "localhost,127.0.0.1"}
+    env = {
+        **os.environ,
+        "ALL_PROXY": proxy,
+        "HTTPS_PROXY": proxy,
+        "https_proxy": proxy,
+        "NO_PROXY": "localhost,127.0.0.1",
+    }
     work = jobs.shmdir("conditions-dump")
     try:
         result = work / "table.txt"
         rc = jobs.in_container(
-            "conditions-dump", 1200, [("ro", config.MACROS), ("ro", DUMP_SCRIPT.parent), ("rw", work)],
-            DUMP_SCRIPT, [config.SETUP, cfg.release, config.MACROS, TAG, cfg.cdb_timestamp, result], log=log,
-            env=env)
+            "conditions-dump",
+            1200,
+            [("ro", config.MACROS), ("ro", DUMP_SCRIPT.parent), ("rw", work)],
+            DUMP_SCRIPT,
+            [config.SETUP, cfg.release, config.MACROS, TAG, cfg.cdb_timestamp, result],
+            log=log,
+            env=env,
+        )
         if rc != 0:
             return False
         reason = validate(result)

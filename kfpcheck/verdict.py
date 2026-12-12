@@ -5,6 +5,7 @@ CPU time is noisy: a CPU flag stands only if a repeat of both sides agrees in di
 machine is busy CPU is not graded at all. Peak memory is graded only on full runs (MEM_MIN_EVENTS, the whole DST):
 a 50-event run swung 8.6 % where a full run did not, and nothing in between was measured.
 """
+
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -15,19 +16,21 @@ MASS_PCT = 2
 BUSY_CORES = 0.5
 MEM_MIN_EVENTS = 989
 PERF_KEYS = ("cpu_s", "kfp_s", "mem_peak_bytes", "other_load")
-HISTORY_HEADER = ("time,base,new,events,mode,base_cpu_s,base_kfp_s,base_mem_peak_bytes,base_other_load,new_cpu_s,"
-                  "new_kfp_s,new_mem_peak_bytes,new_other_load,channels(name:window:median_massErr base/new)")
+HISTORY_HEADER = (
+    "time,base,new,events,mode,base_cpu_s,base_kfp_s,base_mem_peak_bytes,base_other_load,new_cpu_s,"
+    "new_kfp_s,new_mem_peak_bytes,new_other_load,channels(name:window:median_massErr base/new)"
+)
 
 
 @dataclass
 class Grades:
-    flags: list[str] = field(default_factory=list)   # graded lines, "<what> <base> → <new> (<pct>) improved|degraded"
-    notes: list[str] = field(default_factory=list)   # shown, not graded
+    flags: list[str] = field(default_factory=list)  # graded lines, "<what> <base> → <new> (<pct>) improved|degraded"
+    notes: list[str] = field(default_factory=list)  # shown, not graded
     improved: int = 0
     degraded: int = 0
-    unreliable: bool = False                          # CPU not graded: the machine was busy, or a perf.txt missing
-    cpu_flag: str | None = None                       # the graded CPU line, if any (the one the repeat checks)
-    dropped: bool = False                             # a CPU flag the repeat did not confirm
+    unreliable: bool = False  # CPU not graded: the machine was busy, or a perf.txt missing
+    cpu_flag: str | None = None  # the graded CPU line, if any (the one the repeat checks)
+    dropped: bool = False  # a CPU flag the repeat did not confirm
 
 
 def read_perf(d: Path) -> dict[str, str]:
@@ -97,8 +100,9 @@ def grade(base: dict, new: dict, phys: list[str], nevents: int) -> Grades:
         if _float(base.get("other_load")) > BUSY_CORES or _float(new.get("other_load")) > BUSY_CORES:
             g.unreliable = True
             if _float(b) > 0:
-                g.notes.append(f"{what} {b} → {n} ({(_float(n) - _float(b)) / _float(b) * 100:+.1f}%) "
-                               "unreliable (machine busy)")
+                g.notes.append(
+                    f"{what} {b} → {n} ({(_float(n) - _float(b)) / _float(b) * 100:+.1f}%) unreliable (machine busy)"
+                )
         else:
             g.cpu_flag = gr.grade(what, b, n, CPU_PCT, "lower")
         if nevents >= MEM_MIN_EVENTS:
@@ -145,16 +149,21 @@ def confirm_cpu(first: Grades, repeat: Grades) -> Grades:
     if _direction(again) == _direction(first.cpu_flag):
         return replace(first, notes=first.notes + [f"cpu confirmed by the repeat: {again}"])
     direction = _direction(first.cpu_flag)
-    return replace(first, flags=[f for f in first.flags if f != first.cpu_flag],
-                   improved=first.improved - (direction == "improved"),
-                   degraded=first.degraded - (direction == "degraded"),
-                   notes=first.notes + [f"cpu change not confirmed by the repeat ({again or 'under threshold'}), "
-                                        f"dropped: {first.cpu_flag}"],
-                   cpu_flag=None, dropped=True)
+    return replace(
+        first,
+        flags=[f for f in first.flags if f != first.cpu_flag],
+        improved=first.improved - (direction == "improved"),
+        degraded=first.degraded - (direction == "degraded"),
+        notes=first.notes
+        + [f"cpu change not confirmed by the repeat ({again or 'under threshold'}), dropped: {first.cpu_flag}"],
+        cpu_flag=None,
+        dropped=True,
+    )
 
 
-def history_row(when: str, base7: str, new_label: str, events: int, mode: str, base: dict, new: dict,
-                phys: list[str]) -> str:
+def history_row(
+    when: str, base7: str, new_label: str, events: int, mode: str, base: dict, new: dict, phys: list[str]
+) -> str:
     """One row per finished check, so drift under the thresholds shows over several runs."""
     row = [when, base7, new_label.replace(",", ";"), str(events), mode]
     row += [p.get(k, "") for p in (base, new) for k in PERF_KEYS]
@@ -181,8 +190,9 @@ def append_history(path: Path, row: str) -> None:
 def verdict(changed: bool, g: Grades, dropped: bool, label: str) -> tuple[str, int]:
     """The last line of a check, and its exit code: 0 PASS, 3 CHANGED. The notes go on the line itself, since it is
     the one people read."""
-    notes = (["CPU not graded (machine busy)"] if g.unreliable else []) + \
-        (["CPU change not confirmed by the repeat"] if dropped else [])
+    notes = (["CPU not graded (machine busy)"] if g.unreliable else []) + (
+        ["CPU change not confirmed by the repeat"] if dropped else []
+    )
     note = f" — {'; '.join(notes)}" if notes else ""
     if not changed and g.improved == 0 and g.degraded == 0:
         return f"PASS {label}{note}", 0

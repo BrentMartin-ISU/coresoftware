@@ -1,4 +1,5 @@
 """vscode/tasks.json: the template copied into coresoftware/.vscode/ (public, so relative paths only)."""
+
 import json
 import re
 from pathlib import Path
@@ -20,18 +21,26 @@ def test_relative_paths_only():
     assert not re.search(r"[A-Za-z]:[\\/]|Users|/home/", text)
 
 
+def test_no_distro_named():
+    # the tasks run in the default WSL distribution; a name here would be a second copy of devtools_config's
+    assert "Ubuntu" not in TEMPLATE.read_text(encoding="utf-8") and '"-d"' not in TEMPLATE.read_text(encoding="utf-8")
+
+
 def test_tidy_task_has_matcher():
     matcher = tasks()["clang-tidy KFP"]["problemMatcher"]
     assert matcher["base"] == "$gcc" and matcher["fileLocation"] == ["relative", "${workspaceFolder}"]
 
 
-KFPCHECK = "wsl.exe -d Ubuntu --cd '${workspaceFolder}/../coresoftware-devtools' -- python3 -m kfpcheck check"
+KFPCHECK = "wsl.exe --cd '${workspaceFolder}/../coresoftware-devtools' -- python3 -m kfpcheck check"
 
 
 def test_check_task_runs_kfpcheck():
     t = tasks()
-    for label, options in [("KFP check", " ${input:checkOptions}"), ("KFP check, quick", " --events 50 --no-scenarios"),
-                           ("KFP check, refresh conditions", " --refresh")]:
+    for label, options in [
+        ("KFP check", " ${input:checkOptions}"),
+        ("KFP check, quick", " --events 50 --no-scenarios"),
+        ("KFP check, refresh conditions", " --refresh"),
+    ]:
         assert t[label]["options"]["shell"]["executable"] == "powershell.exe"
         assert t[label]["command"] == KFPCHECK + options
 

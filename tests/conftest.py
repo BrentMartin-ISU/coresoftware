@@ -1,4 +1,5 @@
 """Shared fixtures: a throwaway git repository shaped like coresoftware."""
+
 import subprocess
 from pathlib import Path
 

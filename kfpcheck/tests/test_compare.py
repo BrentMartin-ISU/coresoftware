@@ -1,5 +1,6 @@
 """kfpcheck.compare: the completeness gate, the output guard, the comparison and coverage. Fast tests use hand-made
 side folders and log texts; the slow ones compare a real 20-event output, made once for the module."""
+
 import shutil
 from pathlib import Path
 
@@ -33,20 +34,24 @@ def edit_log(d: Path, drop: str) -> None:
 
 # ---- the gate
 
+
 def test_complete_side_passes(tmp_path):
     assert compare.side_complete("new", make_side(tmp_path / "n", NP, 5), 5, NP) == []
 
 
-@pytest.mark.parametrize("n, rc, drop, extra, reason", [
-    (2, 0, None, None, "new processed 2 of 5 events"),
-    (7, 0, None, None, "new processed 7 of 5 events"),
-    (5, 1, None, None, "new exited 1"),
-    (5, 0, "KFPCHECK_JOB_EXIT", None, "new has no recorded exit code"),
-    (5, 0, "Finished", None, "new did not reach the end of the macro"),
-    (5, 0, "KFPCHECK_LIB", None, "new loaded no KFParticle library, expected " + str(NP)),
-    (5, 0, None, "perf", "new wrote no perf.txt"),
-    (5, 0, None, "log", "new has no job.log"),
-])
+@pytest.mark.parametrize(
+    "n, rc, drop, extra, reason",
+    [
+        (2, 0, None, None, "new processed 2 of 5 events"),
+        (7, 0, None, None, "new processed 7 of 5 events"),
+        (5, 1, None, None, "new exited 1"),
+        (5, 0, "KFPCHECK_JOB_EXIT", None, "new has no recorded exit code"),
+        (5, 0, "Finished", None, "new did not reach the end of the macro"),
+        (5, 0, "KFPCHECK_LIB", None, "new loaded no KFParticle library, expected " + str(NP)),
+        (5, 0, None, "perf", "new wrote no perf.txt"),
+        (5, 0, None, "log", "new has no job.log"),
+    ],
+)
 def test_side_gaps(tmp_path, n, rc, drop, extra, reason):
     d = make_side(tmp_path / "n", NP, n, rc)
     if drop:
@@ -60,8 +65,9 @@ def test_side_gaps(tmp_path, n, rc, drop, extra, reason):
 
 def test_wrong_library(tmp_path):
     d = make_side(tmp_path / "n", BP, 5)
-    assert compare.side_complete("new", d, 5, NP) == \
-        [f"new loaded {BP}/lib/libkfparticle_sphenix.so.0.0.0, expected {NP}"]
+    assert compare.side_complete("new", d, 5, NP) == [
+        f"new loaded {BP}/lib/libkfparticle_sphenix.so.0.0.0, expected {NP}"
+    ]
     d2 = make_side(tmp_path / "n2", Path(str(NP) + "2"), 5)  # a prefix that only starts like ours
     assert compare.side_complete("new", d2, 5, NP) != []
 
@@ -94,6 +100,7 @@ def test_gate_bad_count(tmp_path, bad):
 
 # ---- guard and coverage
 
+
 def test_guard(tmp_path):
     a, d = make_side(tmp_path / "a", BP, 1), make_side(tmp_path / "d", BP, 1)
     gone = "pipi_reco/outputKFParticle_pipi_reco_00000.root"
@@ -123,18 +130,24 @@ def log(d=0, f=0, u=0, e=100, extra=(), done=True):
     return "\n".join(lines) + "\n"
 
 
-@pytest.mark.parametrize("text, status, lines", [
-    (log(), 0, []),
-    (log(d=1, extra=["KFPCOMPARE_DIFF outputKFParticle_Kpi_reco_0.root"]), 1, ["outputKFParticle_Kpi_reco_0.root"]),
-    (log(u=1), 1, []),
-    (log(f=1, extra=["KFPCOMPARE_FAILED outputKFParticle_Kpi_reco_0.root"]), 2,
-     ["could not compare outputKFParticle_Kpi_reco_0.root (see the log)"]),
-    (log(f=2), 2, ["could not compare 2 pairs (see the log)"]),
-    (log(e=0), 2, ["no candidates on base in any channel"]),
-    (log(done=False), 2, ["the comparison did not finish"]),
-    ("KFPCOMPARE pairs=7 differing=x\nKFPPHYS_DONE\n", 2, ["the comparison did not finish"]),
-    ("KFPPHYS_DONE\n", 2, ["the comparison did not finish"]),
-])
+@pytest.mark.parametrize(
+    "text, status, lines",
+    [
+        (log(), 0, []),
+        (log(d=1, extra=["KFPCOMPARE_DIFF outputKFParticle_Kpi_reco_0.root"]), 1, ["outputKFParticle_Kpi_reco_0.root"]),
+        (log(u=1), 1, []),
+        (
+            log(f=1, extra=["KFPCOMPARE_FAILED outputKFParticle_Kpi_reco_0.root"]),
+            2,
+            ["could not compare outputKFParticle_Kpi_reco_0.root (see the log)"],
+        ),
+        (log(f=2), 2, ["could not compare 2 pairs (see the log)"]),
+        (log(e=0), 2, ["no candidates on base in any channel"]),
+        (log(done=False), 2, ["the comparison did not finish"]),
+        ("KFPCOMPARE pairs=7 differing=x\nKFPPHYS_DONE\n", 2, ["the comparison did not finish"]),
+        ("KFPPHYS_DONE\n", 2, ["the comparison did not finish"]),
+    ],
+)
 def test_parse_compare_log(text, status, lines):
     assert compare.parse_compare_log(text) == compare.Compared(status, lines)
 
@@ -174,10 +187,14 @@ def variant(src: Path, dst: Path, rel: str, leaf: str, delta: str) -> None:
     shutil.copy(VARIANT, ref)
     target = dst / rel
     target.unlink()
-    rc = jobs.in_container("variant", 600, [("ro", ref), ("ro", compare.RUN_ROOT.parent), ("ro", src),
-                                            ("rw", target.parent)],
-                           compare.RUN_ROOT, [config.SETUP, config.load().release, ref, "make_variant.C", src / rel,
-                                              target, leaf, delta], log=dst.parent / "variant.log")
+    rc = jobs.in_container(
+        "variant",
+        600,
+        [("ro", ref), ("ro", compare.RUN_ROOT.parent), ("ro", src), ("rw", target.parent)],
+        compare.RUN_ROOT,
+        [config.SETUP, config.load().release, ref, "make_variant.C", src / rel, target, leaf, delta],
+        log=dst.parent / "variant.log",
+    )
     jobs.remove_tree(ref)
     assert rc == 0 and target.is_file(), (dst.parent / "variant.log").read_text()[-2000:]
 

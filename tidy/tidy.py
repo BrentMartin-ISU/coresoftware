@@ -10,6 +10,7 @@ prints each warning or error once, with its path relative to the checkout:
 --checks adds checks to the repo's list (clang-tidy appends command-line checks), e.g. the stricter ones.
 Exit 0 when clang-tidy ran (whatever it found), 2 when it could not run.
 """
+
 import argparse
 import json
 import re
@@ -44,7 +45,7 @@ def parse_diagnostics(text: str, repo: str) -> list[Diagnostic]:
             continue
         path = m["path"].replace("\\", "/")
         if path.lower().startswith(prefix):
-            path = path[len(prefix):]
+            path = path[len(prefix) :]
         c = CHECKS.match(m["rest"])
         message, checks = (c["message"], tuple(c["checks"].split(","))) if c else (m["rest"], ())
         seen.setdefault(Diagnostic(path, int(m["line"]), int(m["col"]), m["level"], message, checks), None)
@@ -87,13 +88,22 @@ def run(argv: list[str]) -> int:
 
     if args.json:
         version = subprocess.run(["clang-tidy", "--version"], capture_output=True, text=True, env=env).stdout
-        listed = subprocess.run(["clang-tidy", "--list-checks", "-p", str(folder), f"{repo.as_posix()}/{files[0]}"],
-                                capture_output=True, text=True, env=env, cwd=repo).stdout
-        print(json.dumps({
-            "version": next((v.strip() for v in version.splitlines() if "version" in v.lower()), ""),
-            "ci_checks": [c.strip() for c in listed.splitlines()[1:] if c.startswith(" ") and c.strip()],
-            "diagnostics": [d._asdict() for d in diagnostics],
-        }))
+        listed = subprocess.run(
+            ["clang-tidy", "--list-checks", "-p", str(folder), f"{repo.as_posix()}/{files[0]}"],
+            capture_output=True,
+            text=True,
+            env=env,
+            cwd=repo,
+        ).stdout
+        print(
+            json.dumps(
+                {
+                    "version": next((v.strip() for v in version.splitlines() if "version" in v.lower()), ""),
+                    "ci_checks": [c.strip() for c in listed.splitlines()[1:] if c.startswith(" ") and c.strip()],
+                    "diagnostics": [d._asdict() for d in diagnostics],
+                }
+            )
+        )
     else:
         for d in diagnostics:
             checks = f" [{','.join(d.checks)}]" if d.checks else ""

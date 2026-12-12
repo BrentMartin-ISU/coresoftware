@@ -5,7 +5,7 @@
       "label": "KFP check",
       "detail": "kfpcheck in WSL with the options you type, e.g. --events 500 --base 1a2b3c4; empty = full check",
       "type": "shell",
-      "command": "wsl.exe -d Ubuntu --cd '${workspaceFolder}/../coresoftware-devtools' -- python3 -m kfpcheck check ${input:checkOptions}",
+      "command": "wsl.exe --cd '${workspaceFolder}/../coresoftware-devtools' -- python3 -m kfpcheck check ${input:checkOptions}",
       "options": { "shell": { "executable": "powershell.exe", "args": ["-NoProfile", "-Command"] } },
       "problemMatcher": []
     },
@@ -13,7 +13,7 @@
       "label": "KFP check, quick",
       "detail": "50 events, no scenarios (performance grades flake on short runs)",
       "type": "shell",
-      "command": "wsl.exe -d Ubuntu --cd '${workspaceFolder}/../coresoftware-devtools' -- python3 -m kfpcheck check --events 50 --no-scenarios",
+      "command": "wsl.exe --cd '${workspaceFolder}/../coresoftware-devtools' -- python3 -m kfpcheck check --events 50 --no-scenarios",
       "options": { "shell": { "executable": "powershell.exe", "args": ["-NoProfile", "-Command"] } },
       "problemMatcher": []
     },
@@ -21,7 +21,7 @@
       "label": "KFP check, refresh conditions",
       "detail": "full check, conditions table rebuilt first (needs the tunnel)",
       "type": "shell",
-      "command": "wsl.exe -d Ubuntu --cd '${workspaceFolder}/../coresoftware-devtools' -- python3 -m kfpcheck check --refresh",
+      "command": "wsl.exe --cd '${workspaceFolder}/../coresoftware-devtools' -- python3 -m kfpcheck check --refresh",
       "options": { "shell": { "executable": "powershell.exe", "args": ["-NoProfile", "-Command"] } },
       "problemMatcher": []
     },
@@ -30,7 +30,7 @@
       "detail": "every KFParticle_sPHENIX .cc with the CI flags, in WSL; results in the Problems panel",
       "type": "process",
       "command": "wsl.exe",
-      "args": ["-d", "Ubuntu", "--cd", "${workspaceFolder}", "--", "python3", "../coresoftware-devtools/tidy/tidy.py"],
+      "args": ["--cd", "${workspaceFolder}", "--", "python3", "../coresoftware-devtools/tidy/tidy.py"],
       "problemMatcher": { "base": "$gcc", "fileLocation": ["relative", "${workspaceFolder}"] }
     },
     {

@@ -1,5 +1,6 @@
 """A check that is stopped (TERM from kill, INT from Ctrl+C, HUP when its terminal or wsl.exe goes away) leaves
 no scope, no RAM folder and no held lock; one killed with -9 leaves scopes the next check sweeps."""
+
 import os
 import signal
 import subprocess
@@ -9,15 +10,19 @@ from pathlib import Path
 
 import pytest
 
-from kfpcheck import config, jobs
+from kfpcheck import jobs
 from kfpcheck.lock import Lock
 
 SLEEPER = Path(__file__).with_name("sleeper.py")
 
 
 def active(pattern: str) -> list[str]:
-    p = subprocess.run(["systemctl", "--user", "list-units", "--plain", "--no-legend", pattern],
-                       capture_output=True, text=True, timeout=30)
+    p = subprocess.run(
+        ["systemctl", "--user", "list-units", "--plain", "--no-legend", pattern],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
     return [line.split()[0] for line in p.stdout.splitlines() if line.strip()]
 
 
@@ -66,6 +71,7 @@ def test_signals_clean_up(sig, code, tmp_path):
 def test_second_signal_ignored_from_the_first(monkeypatch):
     """From the moment the first signal is handled, a second one must not cut the cleanup short."""
     from kfpcheck import lifetime
+
     monkeypatch.setattr(jobs, "sweep_orphans", lambda: [])
     monkeypatch.setattr(jobs, "stop_scopes", lambda owner=None: None)
     seen = {}

@@ -27,5 +27,5 @@ Then install the hooks into the clone. The steps, and how to roll back, are in `
 clang-tidy by hand, from the checkout root (or the VS Code task "clang-tidy KFP"):
 
 ```bash
-wsl.exe -d Ubuntu -- python3 ../coresoftware-devtools/tidy/tidy.py offline/packages/KFParticle_sPHENIX/KFParticle_util.cc
+wsl.exe -- python3 ../coresoftware-devtools/tidy/tidy.py offline/packages/KFParticle_sPHENIX/KFParticle_util.cc
 ```

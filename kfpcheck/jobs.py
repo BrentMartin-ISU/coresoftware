@@ -5,6 +5,7 @@ A scope is named kfpcheck-<owner pid>-<name>. Stopping it ends every process in 
 mount included); a check stops its own scopes when it ends, and the next check stops scopes whose owner is gone.
 config.SHM and config.WORK are read at call time, so tests can point them elsewhere.
 """
+
 import os
 import re
 import shutil
@@ -40,8 +41,17 @@ def _stop(pattern: str) -> None:
     _systemctl("reset-failed", pattern)
 
 
-def scoped(name: str, seconds: int, argv: list[str], *, mem_max: str | None = None, kill_after: int = 15,
-           stdout=None, env: dict | None = None, on_start=None) -> int:
+def scoped(
+    name: str,
+    seconds: int,
+    argv: list[str],
+    *,
+    mem_max: str | None = None,
+    kill_after: int = 15,
+    stdout=None,
+    env: dict | None = None,
+    on_start=None,
+) -> int:
     """Runs argv in scope kfpcheck-<pid>-NAME under `timeout`. Returns its exit code, 124 when it timed out.
     ON_START(pid), if given, is called once the scope's process exists (the load monitor of a job)."""
     if not valid_name(name):
@@ -51,11 +61,26 @@ def scoped(name: str, seconds: int, argv: list[str], *, mem_max: str | None = No
     u = unit(name)
     _stop(f"{u}.scope")
     limits = ["-p", "TimeoutStopSec=15", "-p", "MemorySwapMax=0"] + (["-p", f"MemoryMax={mem_max}"] if mem_max else [])
-    cmd = ["systemd-run", "--user", "--scope", f"--unit={u}", "-q", *limits,
-           "timeout", f"--kill-after={kill_after}", str(seconds), *argv]
+    cmd = [
+        "systemd-run",
+        "--user",
+        "--scope",
+        f"--unit={u}",
+        "-q",
+        *limits,
+        "timeout",
+        f"--kill-after={kill_after}",
+        str(seconds),
+        *argv,
+    ]
     try:
-        p = subprocess.Popen(cmd, start_new_session=True, stdout=stdout, env=env,
-                             stderr=subprocess.STDOUT if stdout is not None else None)
+        p = subprocess.Popen(
+            cmd,
+            start_new_session=True,
+            stdout=stdout,
+            env=env,
+            stderr=subprocess.STDOUT if stdout is not None else None,
+        )
         if on_start is not None:
             on_start(p.pid)
         return p.wait()
@@ -79,8 +104,9 @@ def _alive(pid: int) -> bool:
 
 def sweep_orphans() -> list[str]:
     """Stops the kfpcheck scopes whose owner process is gone (a check killed with -9). Returns their names."""
-    listed = _systemctl("list-units", "--plain", "--no-legend", "--state=active,activating,deactivating",
-                        "kfpcheck-*").stdout
+    listed = _systemctl(
+        "list-units", "--plain", "--no-legend", "--state=active,activating,deactivating", "kfpcheck-*"
+    ).stdout
     swept = []
     for line in listed.splitlines():
         m = UNIT.fullmatch(line.split()[0]) if line.strip() else None
@@ -170,12 +196,39 @@ def container_argv(binds: list[tuple[str, Path]], ctmp: Path, script: Path, args
         if real is None:
             raise ValueError(f"bind refused: {path}")
         flags += ["-B", f"{real}:{path}:{mode}"]
-    return ["apptainer", "exec", "--no-home", "--no-mount", "tmp,cwd", "--pwd", "/tmp", "-B", "/cvmfs",
-            "-B", f"{ctmp}:/tmp", *flags, str(config.SIF), "bash", str(script), *map(str, args)]
+    return [
+        "apptainer",
+        "exec",
+        "--no-home",
+        "--no-mount",
+        "tmp,cwd",
+        "--pwd",
+        "/tmp",
+        "-B",
+        "/cvmfs",
+        "-B",
+        f"{ctmp}:/tmp",
+        *flags,
+        str(config.SIF),
+        "bash",
+        str(script),
+        *map(str, args),
+    ]
 
 
-def in_container(name: str, seconds: int, binds: list[tuple[str, Path]], script: Path, args: list, *, log: Path,
-                 env: dict | None = None, mem_max: str | None = None, kill_after: int = 15, on_start=None) -> int:
+def in_container(
+    name: str,
+    seconds: int,
+    binds: list[tuple[str, Path]],
+    script: Path,
+    args: list,
+    *,
+    log: Path,
+    env: dict | None = None,
+    mem_max: str | None = None,
+    kill_after: int = 15,
+    on_start=None,
+) -> int:
     """Runs SCRIPT ARGS in the container (BINDS only) in scope kfpcheck-<pid>-NAME, its output in LOG. The
     container's /tmp is a fresh SHM/ctmp-* folder, removed by its exact path afterwards, also when the job is
     killed. Returns the exit code, 124 when it timed out."""
@@ -185,8 +238,9 @@ def in_container(name: str, seconds: int, binds: list[tuple[str, Path]], script:
     try:
         argv = container_argv(binds, ctmp, script, args)
         with Path(log).open("w") as out:
-            return scoped(name, seconds, argv, mem_max=mem_max, kill_after=kill_after, stdout=out, env=env,
-                          on_start=on_start)
+            return scoped(
+                name, seconds, argv, mem_max=mem_max, kill_after=kill_after, stdout=out, env=env, on_start=on_start
+            )
     finally:
         try:
             remove_tree(ctmp)
@@ -297,8 +351,17 @@ def _perf_finish(out: Path, host: Path) -> None:
         f.write("".join(line + "\n" for line in lines))
 
 
-def run_side(name: str, prefix: Path, nevents: int, conditions: Path, *, macros: Path | None = None,
-             mem_max: str = "3200M", timeout: int | None = None, scenario: Path | None = None) -> int:
+def run_side(
+    name: str,
+    prefix: Path,
+    nevents: int,
+    conditions: Path,
+    *,
+    macros: Path | None = None,
+    mem_max: str = "3200M",
+    timeout: int | None = None,
+    scenario: Path | None = None,
+) -> int:
     """Runs the reference macro on NEVENTS events of the DST with the KFParticle build in PREFIX, in the container,
     in scope kfpcheck-<pid>-NAME (memory cap, no swap, time limit). Output in SHM/run/NAME, host files (log, load
     samples) in SHM/host/NAME. Returns 0 ok, 124 timed out, 3 unsafe output, otherwise the job's exit.
@@ -334,11 +397,24 @@ def run_side(name: str, prefix: Path, nevents: int, conditions: Path, *, macros:
         if scenario is not None:
             env["KFPCHECK_SCENARIO"] = str(ref / Path(scenario).name)
         rc = in_container(
-            name, seconds,
-            [("ro", cfg.dst.parent), ("ro", ref), ("ro", JOB_SCRIPT.parent), ("ro", conditions.parent),
-             ("ro", prefix), ("rw", out)],
-            JOB_SCRIPT, [config.SETUP, cfg.release, prefix, ref, nevents, cfg.dst, out],
-            log=host / "job.log", env=env, mem_max=mem_max, kill_after=30, on_start=start_monitor)
+            name,
+            seconds,
+            [
+                ("ro", cfg.dst.parent),
+                ("ro", ref),
+                ("ro", JOB_SCRIPT.parent),
+                ("ro", conditions.parent),
+                ("ro", prefix),
+                ("rw", out),
+            ],
+            JOB_SCRIPT,
+            [config.SETUP, cfg.release, prefix, ref, nevents, cfg.dst, out],
+            log=host / "job.log",
+            env=env,
+            mem_max=mem_max,
+            kill_after=30,
+            on_start=start_monitor,
+        )
     finally:
         if monitor is not None:
             monitor.stop()
@@ -367,8 +443,9 @@ def run_side(name: str, prefix: Path, nevents: int, conditions: Path, *, macros:
 def no_leftovers() -> bool:
     """No kfpcheck scope is active, activating or deactivating (waits up to 5 s for one that is stopping)."""
     for _ in range(5):
-        listed = _systemctl("list-units", "--plain", "--no-legend", "--state=active,activating,deactivating",
-                            "kfpcheck-*").stdout
+        listed = _systemctl(
+            "list-units", "--plain", "--no-legend", "--state=active,activating,deactivating", "kfpcheck-*"
+        ).stdout
         if not listed.strip():
             return True
         time.sleep(1)

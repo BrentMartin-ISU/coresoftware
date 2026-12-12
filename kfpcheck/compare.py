@@ -6,6 +6,7 @@ nTuple files on both sides, and its result counts only if both ROOT macros ran t
 difference in the nTuples is a change (status 1), graded later; a comparison that could not be made is a failure
 (status 2).
 """
+
 import re
 import shutil
 from dataclasses import dataclass, field
@@ -22,14 +23,14 @@ NOT_FINISHED = "the comparison did not finish"
 
 @dataclass
 class Compared:
-    status: int                                  # 0 identical, 1 differences, 2 the comparison failed
+    status: int  # 0 identical, 1 differences, 2 the comparison failed
     lines: list[str] = field(default_factory=list)  # differing files, or the reason
 
 
 def _first(log: str, prefix: str) -> str | None:
     for line in log.splitlines():
         if line.startswith(prefix):
-            return line[len(prefix):]
+            return line[len(prefix) :]
     return None
 
 
@@ -118,12 +119,22 @@ def compare(base_dir: Path, new_dir: Path, log: Path) -> Compared:
             (ref / f"{side}.txt").write_text("".join(f"{Path(d) / f}\n" for f in _root_files(d)))
         binds = [("ro", Path(base_dir)), ("ro", Path(new_dir)), ("rw", ref), ("ro", RUN_ROOT.parent)]
         setup = [config.SETUP, config.load().release, ref]
-        jobs.in_container("compare", 1200, binds, RUN_ROOT,
-                          setup + ["compareKFPBuilds.C+", ref / "base.txt", ref / "new.txt", "DecayTree", 20, "base",
-                                   "new"], log=log)
-        jobs.in_container("physics", 600, binds, RUN_ROOT,
-                          setup + ["physicsSummary.C", ref / "base.txt", ref / "new.txt", ref / "channels.txt"],
-                          log=ref / "physics.log")
+        jobs.in_container(
+            "compare",
+            1200,
+            binds,
+            RUN_ROOT,
+            setup + ["compareKFPBuilds.C+", ref / "base.txt", ref / "new.txt", "DecayTree", 20, "base", "new"],
+            log=log,
+        )
+        jobs.in_container(
+            "physics",
+            600,
+            binds,
+            RUN_ROOT,
+            setup + ["physicsSummary.C", ref / "base.txt", ref / "new.txt", ref / "channels.txt"],
+            log=ref / "physics.log",
+        )
         with log.open("a") as out:
             out.write((ref / "physics.log").read_text(errors="replace"))
     finally:

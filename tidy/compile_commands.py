@@ -9,6 +9,7 @@ It goes to ~/kfpcheck/tidy/<checkout folder name>/ (one per worktree), with fwd/
 whose installed path differs from the repo path, so they resolve to the checkout (the change under test), not to the
 release.
 """
+
 import json
 import shutil
 import sys
@@ -44,12 +45,23 @@ def compile_args(repo: Path, file: str, env: Mapping[str, str], fwd: Path) -> li
     gcc_root = Path(gxx).parent.parent
     directory = file.rsplit("/", 1)[0] if "/" in file else "."
     return [
-        "clang++", "-c", file, *CI_FLAGS,
+        "clang++",
+        "-c",
+        file,
+        *CI_FLAGS,
         f"--gcc-toolchain={gcc_root}",
         "-DHomogeneousField",  # AM_CPPFLAGS of the KFParticle_sPHENIX Makefile.am
-        f"-I{directory}", *(f"-I{d}" for d in REPO_INCLUDES), f"-I{fwd}",
-        "-isystem", f"{env['OFFLINE_MAIN']}/include", "-isystem", f"{env['ROOTSYS']}/include",
-        "-isystem", f"{env['OPT_SPHENIX']}/include", "-isystem", f"{env['OPT_SPHENIX']}/include/eigen3",
+        f"-I{directory}",
+        *(f"-I{d}" for d in REPO_INCLUDES),
+        f"-I{fwd}",
+        "-isystem",
+        f"{env['OFFLINE_MAIN']}/include",
+        "-isystem",
+        f"{env['ROOTSYS']}/include",
+        "-isystem",
+        f"{env['OPT_SPHENIX']}/include",
+        "-isystem",
+        f"{env['OPT_SPHENIX']}/include/eigen3",
     ]
 
 
@@ -74,8 +86,9 @@ def kfp_sources(repo: Path) -> list[str]:
 def main(argv: list[str]) -> int:
     repo = Path.cwd()
     if not (repo / ".clang-tidy").is_file():
-        print(f"compile_commands: {repo} is not a coresoftware checkout (run it from the checkout root)",
-              file=sys.stderr)
+        print(
+            f"compile_commands: {repo} is not a coresoftware checkout (run it from the checkout root)", file=sys.stderr
+        )
         return 2
     try:
         print(write(repo, argv or kfp_sources(repo), stack.stack_env(stack.release())))

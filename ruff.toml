@@ -1,0 +1,12 @@
+# ruff for dev-tools' own Python (hooks, tidy, kfpcheck, tests): the pre-commit hooks "ruff-check" and "ruff-format"
+# pass this file with --config, so it applies even from the coresoftware worktree the commit is made in.
+line-length = 120
+target-version = "py312"   # Windows' .venv; WSL runs 3.14
+
+[lint]
+# F pyflakes (unused and undefined names), B bugbear (likely bugs), I import order, RUF059 unused unpacked variables
+select = ["F", "B", "I", "RUF059"]
+
+[lint.isort]
+known-first-party = ["kfpcheck", "devtools_config", "rules", "conftest", "stack", "compile_commands", "tidy",
+                     "pre_push", "clang_format_warn", "pip_audit_check", "ruff_hook"]

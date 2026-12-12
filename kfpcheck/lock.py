@@ -3,6 +3,7 @@
 The descriptor is non-inheritable (Python's default, kept on purpose): a container or job started under the lock
 does not hold it, so a stray child cannot block the next check. Closing the descriptor releases the lock.
 """
+
 import fcntl
 import os
 from pathlib import Path

@@ -1,4 +1,5 @@
 """kfpcheck check: arguments and preflight, with the old harness's messages."""
+
 import shutil
 import subprocess
 import sys
@@ -24,18 +25,24 @@ def private_paths(tmp_path, monkeypatch):
     shutil.rmtree(work)
 
 
-@pytest.mark.parametrize("argv, line", [
-    (["check", "--events"], "FAIL args: --events needs a positive whole number"),
-    (["check", "--events", "0"], "FAIL args: --events needs a positive whole number"),
-    (["check", "--events", "1e3"], "FAIL args: --events needs a positive whole number"),
-    (["check", "--base", "abc"], "FAIL args: --base needs a commit sha (7-40 hex digits)"),
-    (["check", "--base", "g" * 7], "FAIL args: --base needs a commit sha (7-40 hex digits)"),
-    (["check", "--offline", "--refresh"], "FAIL args: --offline and --refresh exclude each other"),
-    (["check", "--memcheck"], "FAIL args: unknown argument (use --events N, --offline, --refresh, --no-scenarios, --base SHA)"),
-    ([], "FAIL args: unknown command (use: check, status, refresh-conditions, install)"),
-    (["stat"], "FAIL args: unknown command (use: check, status, refresh-conditions, install)"),
-    (["status", "-v"], "FAIL args: status takes no arguments"),
-])
+@pytest.mark.parametrize(
+    "argv, line",
+    [
+        (["check", "--events"], "FAIL args: --events needs a positive whole number"),
+        (["check", "--events", "0"], "FAIL args: --events needs a positive whole number"),
+        (["check", "--events", "1e3"], "FAIL args: --events needs a positive whole number"),
+        (["check", "--base", "abc"], "FAIL args: --base needs a commit sha (7-40 hex digits)"),
+        (["check", "--base", "g" * 7], "FAIL args: --base needs a commit sha (7-40 hex digits)"),
+        (["check", "--offline", "--refresh"], "FAIL args: --offline and --refresh exclude each other"),
+        (
+            ["check", "--memcheck"],
+            "FAIL args: unknown argument (use --events N, --offline, --refresh, --no-scenarios, --base SHA)",
+        ),
+        ([], "FAIL args: unknown command (use: check, status, refresh-conditions, install)"),
+        (["stat"], "FAIL args: unknown command (use: check, status, refresh-conditions, install)"),
+        (["status", "-v"], "FAIL args: status takes no arguments"),
+    ],
+)
 def test_args(argv, line, capsys):
     assert cli.main(argv) == 1
     assert capsys.readouterr().out.splitlines() == [line]
@@ -46,8 +53,12 @@ def test_lock_busy(capsys):
     (config.SHM / "run").mkdir(exist_ok=True)
     marker = config.SHM / "run" / "marker"
     marker.write_text("x")
-    holder = subprocess.Popen([sys.executable, "-c", TRY_LOCK + "\nimport time; print('held', flush=True); time.sleep(30)",
-                               str(config.LOCK)], cwd=ROOT, stdout=subprocess.PIPE, text=True)
+    holder = subprocess.Popen(
+        [sys.executable, "-c", TRY_LOCK + "\nimport time; print('held', flush=True); time.sleep(30)", str(config.LOCK)],
+        cwd=ROOT,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
     try:
         assert holder.stdout.readline().strip() == "held"
         assert cli.main(["check", "--events", "5"]) == 1
@@ -66,6 +77,7 @@ def test_preflight_then_stages(capsys, monkeypatch):
         got["run"] = run
         print("stages ran")
         return 3
+
     monkeypatch.setattr(check, "run", stages)
     assert cli.main(["check", "--events", "5"]) == 3
     out = capsys.readouterr().out.splitlines()
@@ -79,6 +91,7 @@ def test_preflight_then_stages(capsys, monkeypatch):
 def test_stage_fail_printed(capsys, monkeypatch):
     def stages(options, run):
         raise Fail("compare", "broken")
+
     monkeypatch.setattr(check, "run", stages)
     assert cli.main(["check", "--events", "5"]) == 1
     assert capsys.readouterr().out.splitlines()[-1] == "FAIL compare: broken"
@@ -88,9 +101,11 @@ def test_check_writes_check_log(capsys, monkeypatch):
     def stages(options, run):
         print("stage one: from print, not kept")
         from kfpcheck.lifetime import _say
+
         _say("compare: identical")
         _say("PASS base abc")
         return 0
+
     monkeypatch.setattr(check, "run", stages)
     assert cli.main(["check", "--events", "5"]) == 0
     out = capsys.readouterr().out.splitlines()
@@ -99,12 +114,14 @@ def test_check_writes_check_log(capsys, monkeypatch):
     assert kept == [line for line in out if not line.startswith("stage one")] and kept[-1] == "PASS base abc"
     assert kept[0].startswith("preflight: ok")
     from kfpcheck import lifetime
+
     lifetime._say("after the check")  # the log ends with the check
     assert (run / "check.log").read_text().splitlines()[-1] == "PASS base abc"
 
 
 def test_status_runs_outside_the_check(capsys, monkeypatch):
     from kfpcheck import lifetime, status
+
     monkeypatch.setattr(status, "report", lambda: ["setup: x", "running: no check"])
     monkeypatch.setattr(lifetime, "guarded", lambda *a, **k: pytest.fail("status must not run as a check"))
     assert cli.main(["status"]) == 0

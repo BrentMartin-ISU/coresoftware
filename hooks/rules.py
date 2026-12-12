@@ -8,6 +8,7 @@
 Only added lines count, so a merge from master is never refused for upstream's own code (master KFP has an exit(1)).
 Run from the root of the repository being committed (pre-commit does). Skip once: git commit --no-verify.
 """
+
 import os
 import re
 import subprocess
@@ -72,13 +73,19 @@ def kfp_rule_hits(lines: list[AddedLine]) -> list[str]:
         where = f"{a.file}:{a.line}"
         for name in RETURN_CODE.findall(code):
             if name not in ALLOWED_CODES:
-                hits.append(f"R1 {where}: Fun4AllReturnCodes::{name} (KFParticle returns only EVENT_OK or DONOTREGISTERSUBSYSTEM)")
+                hits.append(
+                    f"R1 {where}: Fun4AllReturnCodes::{name} (KFParticle returns only EVENT_OK or DONOTREGISTERSUBSYSTEM)"
+                )
             elif name == "DONOTREGISTERSUBSYSTEM" and re.search(r"::InitRun\s*\(", a.function):
-                hits.append(f"R2 {where}: DONOTREGISTERSUBSYSTEM in InitRun (Fun4AllServer exits on any non-EVENT_OK code "
-                            "there; disable the module instead)")
+                hits.append(
+                    f"R2 {where}: DONOTREGISTERSUBSYSTEM in InitRun (Fun4AllServer exits on any non-EVENT_OK code "
+                    "there; disable the module instead)"
+                )
         if EXIT_CALL.search(code):
-            hits.append(f"R3 {where}: exit/abort in KFParticle (a failing KFP must not end the job; return "
-                        "DONOTREGISTERSUBSYSTEM from Init)")
+            hits.append(
+                f"R3 {where}: exit/abort in KFParticle (a failing KFP must not end the job; return "
+                "DONOTREGISTERSUBSYSTEM from Init)"
+            )
     return hits
 
 
@@ -99,8 +106,11 @@ def private_rule_hits(lines: list[AddedLine], patterns: list[str]) -> list[str]:
     if not patterns:
         return []
     combined = re.compile("|".join(f"(?:{p})" for p in patterns))  # one search per line: fast on huge merges
-    return [f"R5 {a.file}:{a.line}: a private path or host (this machine, or PRIVATE_PATTERNS in the config)"
-            for a in lines if combined.search(a.text)]
+    return [
+        f"R5 {a.file}:{a.line}: a private path or host (this machine, or PRIVATE_PATTERNS in the config)"
+        for a in lines
+        if combined.search(a.text)
+    ]
 
 
 def staged_diff(*args: str) -> str:
