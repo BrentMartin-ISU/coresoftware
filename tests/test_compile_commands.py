@@ -100,3 +100,19 @@ def test_stack_env_without_cvmfs(monkeypatch, tmp_path):
     monkeypatch.setattr(stack, "SETUP", str(tmp_path / "missing.sh"))
     with pytest.raises(RuntimeError, match="CVMFS"):
         stack.stack_env("ana.590")
+
+
+def test_extra_flags_after_checkout_includes(env, tmp_path):
+    # -I folders are searched in order: a package's -I$(OFFLINE_MAIN)/include first would hide the checkout's headers
+    fwd = tmp_path / "fwd"
+    args = cc.compile_args(Path("/r"), KFP_CC, env, fwd, extra=["-DX", "-I/o/include"])
+    i = args.index(f"-I{fwd}")
+    assert args[i + 1 : i + 3] == ["-DX", "-I/o/include"]
+
+
+def test_write_to_given_folder(env, tmp_path, monkeypatch):
+    monkeypatch.setattr(cc, "out_dir", lambda repo: tmp_path / "default")
+    folder = cc.write(tmp_path / "repo", [KFP_CC], env, extra=["-DX"], folder=tmp_path / "given")
+    assert folder == tmp_path / "given" and not (tmp_path / "default").exists()
+    [entry] = json.loads((folder / "compile_commands.json").read_text(encoding="utf-8"))
+    assert "-DX" in entry["arguments"]

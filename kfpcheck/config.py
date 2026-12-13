@@ -21,6 +21,7 @@ SETUP = Path(devtools_config.SETUP)
 PACKAGE = Path(__file__).resolve().parent
 REPO = PACKAGE.parent.parent / "coresoftware"  # the checkout beside dev-tools (Part 1's side-by-side contract)
 PKG = REPO / "offline" / "packages" / "KFParticle_sPHENIX"
+STRESS_REPO = PACKAGE.parent.parent / "coresoftware-stress"  # the stress-injector worktree beside dev-tools
 MACROS = PACKAGE / "macros"  # the reference and analysis macros the jobs run
 SCENARIOS = PACKAGE / "failure_scenarios"  # the failure scenarios and their .expect files
 

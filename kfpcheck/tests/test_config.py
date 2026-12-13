@@ -63,3 +63,7 @@ def test_check_paths():
     assert config.REPO == config.PACKAGE.parent.parent / "coresoftware"
     assert config.PKG == config.REPO / "offline" / "packages" / "KFParticle_sPHENIX"
     assert config.MACROS == config.PACKAGE / "macros"
+
+
+def test_stress_repo_default():
+    assert config.STRESS_REPO == config.PACKAGE.parent.parent / "coresoftware-stress"

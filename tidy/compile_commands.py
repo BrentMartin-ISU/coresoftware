@@ -13,7 +13,7 @@ release.
 import json
 import shutil
 import sys
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import stack
@@ -37,7 +37,7 @@ def write_fwd(repo: Path, fwd: Path) -> None:
         (fwd / installed).write_text(f'#include "{repo.as_posix()}/{in_repo}"\n', newline="\n")
 
 
-def compile_args(repo: Path, file: str, env: Mapping[str, str], fwd: Path) -> list[str]:
+def compile_args(repo: Path, file: str, env: Mapping[str, str], fwd: Path, extra: Sequence[str] = ()) -> list[str]:
     """The command for one repo-relative file; -I paths are relative to the entry's directory (the checkout)."""
     gxx = shutil.which("g++", path=env["PATH"])
     if gxx is None:
@@ -57,6 +57,7 @@ def compile_args(repo: Path, file: str, env: Mapping[str, str], fwd: Path) -> li
         f"-I{directory}",
         *(f"-I{d}" for d in REPO_INCLUDES),
         f"-I{fwd}",
+        *extra,  # a package's own flags (makefile_am.cppflags), for the sweep: after the checkout, like $(includedir)
         "-isystem",
         f"{env['OFFLINE_MAIN']}/include",
         "-isystem",
@@ -72,18 +73,25 @@ def out_dir(repo: Path) -> Path:
     return Path.home() / "kfpcheck" / "tidy" / repo.name
 
 
-def write(repo: Path, files: list[str], env: Mapping[str, str]) -> Path:
-    folder = out_dir(repo)
+def write(
+    repo: Path, files: list[str], env: Mapping[str, str], extra: Sequence[str] = (), folder: Path | None = None
+) -> Path:
+    folder = folder or out_dir(repo)
     fwd = folder / "fwd"
     shutil.rmtree(fwd, ignore_errors=True)
     write_fwd(repo, fwd)
-    entries = [{"directory": str(repo), "file": f, "arguments": compile_args(repo, f, env, fwd)} for f in files]
+    entries = [{"directory": str(repo), "file": f, "arguments": compile_args(repo, f, env, fwd, extra)} for f in files]
     (folder / "compile_commands.json").write_text(json.dumps(entries, indent=1) + "\n", newline="\n")
     return folder
 
 
+def package_sources(repo: Path, package: str) -> list[str]:
+    """Every .cc directly in the package folder, repo-relative."""
+    return sorted(p.relative_to(repo).as_posix() for p in (repo / package).glob("*.cc"))
+
+
 def kfp_sources(repo: Path) -> list[str]:
-    return sorted(p.relative_to(repo).as_posix() for p in (repo / KFP).glob("*.cc"))
+    return package_sources(repo, KFP)
 
 
 def main(argv: list[str]) -> int:

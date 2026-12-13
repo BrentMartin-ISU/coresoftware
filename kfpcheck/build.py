@@ -38,27 +38,40 @@ def base_prefix(sha: str) -> Path:
 NEW_PREFIX = config.WORK / "builds" / "new"
 
 
+STRESS_PREFIX = config.WORK / "builds" / "stress"
+
+
 def build(src: Path, prefix: Path, log: Path) -> bool:
     """Builds SRC and installs it into PREFIX (removed first). True only if the library was installed."""
+    return build_all([src], prefix, log, [LIB.name])
+
+
+def build_all(srcs: list[Path], prefix: Path, log: Path, libs: list[str]) -> bool:
+    """Builds each of SRCS in order into one PREFIX (removed once, first); a later source sees what the earlier ones
+    installed. True only if every build succeeded and every lib/<name> in LIBS exists; the marker is written last,
+    and a failed build leaves no prefix."""
     prefix = Path(prefix)
     if prefix.is_symlink():
         raise BuildError(f"refused: {prefix} is a symlink")
     if prefix.exists():
         jobs.remove_tree(prefix)
     prefix.mkdir(parents=True)
-    bdir = jobs.shmdir(f"build-{prefix.name}")
-    try:
-        rc = jobs.in_container(
-            f"build-{prefix.name.replace('.', '_')}",
-            1800,
-            [("rw", Path(src)), ("rw", bdir), ("rw", prefix), ("ro", BUILD_SCRIPT.parent)],
-            BUILD_SCRIPT,
-            [config.SETUP, config.load().release, src, bdir, prefix, MAKE_JOBS],
-            log=log,
-        )
-    finally:
-        jobs.remove_tree(bdir)
-    if rc != 0 or not (prefix / LIB).is_file():
+    for src in srcs:
+        bdir = jobs.shmdir(f"build-{prefix.name}")
+        try:
+            rc = jobs.in_container(
+                f"build-{prefix.name.replace('.', '_')}",
+                1800,
+                [("rw", Path(src)), ("rw", bdir), ("rw", prefix), ("ro", BUILD_SCRIPT.parent)],
+                BUILD_SCRIPT,
+                [config.SETUP, config.load().release, src, bdir, prefix, MAKE_JOBS],
+                log=log,
+            )
+        finally:
+            jobs.remove_tree(bdir)
+        if rc != 0:
+            break
+    if rc != 0 or not all((prefix / "lib" / name).is_file() for name in libs):
         jobs.remove_tree(prefix)
         return False
     (prefix / DONE).write_text("")

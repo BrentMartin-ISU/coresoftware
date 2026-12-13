@@ -42,6 +42,44 @@
       "problemMatcher": { "base": "$gcc", "fileLocation": ["relative", "${workspaceFolder}"] }
     },
     {
+      "label": "clang-analyzer sweep package",
+      "detail": "the analyzer sweep on one package folder you type, with its Makefile.am flags and its own baseline",
+      "type": "process",
+      "command": "wsl.exe",
+      "args": [
+        "--cd", "${workspaceFolder}", "--", "python3", "../coresoftware-devtools/tidy/sweep.py",
+        "--package", "${input:sweepPackage}"
+      ],
+      "problemMatcher": { "base": "$gcc", "fileLocation": ["relative", "${workspaceFolder}"] }
+    },
+    {
+      "label": "sweep cases",
+      "detail": "the rebuilt bug cases through the analyzer, in WSL: what the sweep can and cannot see",
+      "type": "process",
+      "command": "wsl.exe",
+      "args": ["--cd", "${workspaceFolder}/../coresoftware-devtools", "--", "python3", "tidy/cases.py"],
+      "problemMatcher": []
+    },
+    {
+      "label": "sweep audit stubs",
+      "detail": "adds an empty audit entry for every unjudged hit of one package's last sweep, to fill in by hand",
+      "type": "process",
+      "command": "wsl.exe",
+      "args": [
+        "--cd", "${workspaceFolder}", "--", "python3", "../coresoftware-devtools/tidy/audit.py",
+        "--stub", "${input:sweepPackage}"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "sweep write-up",
+      "detail": "writes docs/sweep/write-up.md in dev-tools: every package's state, blind spots, hits and verdicts",
+      "type": "process",
+      "command": "wsl.exe",
+      "args": ["--cd", "${workspaceFolder}", "--", "python3", "../coresoftware-devtools/tidy/writeup.py"],
+      "problemMatcher": []
+    },
+    {
       "label": "dev-tools tests, fast",
       "detail": "pytest in coresoftware-devtools without the slow (WSL) tests",
       "type": "process",
@@ -57,6 +95,12 @@
       "type": "promptString",
       "description": "kfpcheck options, e.g. --events 500 --base 1a2b3c4 --offline (empty = full check)",
       "default": ""
+    },
+    {
+      "id": "sweepPackage",
+      "type": "promptString",
+      "description": "package folder from the coresoftware root, e.g. offline/packages/trackreco",
+      "default": "offline/packages/KFParticle_sPHENIX"
     }
   ]
 }

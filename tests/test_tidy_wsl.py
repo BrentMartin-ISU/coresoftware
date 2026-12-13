@@ -73,15 +73,22 @@ def sweep(repo: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(cmd, capture_output=True, text=True, timeout=1200)
 
 
+# a file with a known analyzer hit (a null track through a dynamic_cast, line 201), so the sweep must find something
+CANDSEL = "offline/packages/KFParticle_sPHENIX/KFParticle_candidateSelection.cc"
+
+
 def test_sweep_accept_then_quiet(clone):
     baseline = to_wsl(clone / "b.json")
-    first = sweep(clone, "--baseline", baseline, DST)
+    first = sweep(clone, "--baseline", baseline, CANDSEL)
     assert first.returncode == 0, first.stderr
     assert re.match(
-        r"^sweep: \d+ new, 0 fixed, 0 accepted, 0 files failed to compile, took \d+s$", first.stderr.splitlines()[-1]
+        r"^sweep: [1-9]\d* new, 0 fixed, 0 accepted, 0 files failed to compile, took \d+s$",
+        first.stderr.splitlines()[-1],
     ), first.stderr
-    accepted = sweep(clone, "--accept", "--baseline", baseline, DST)
+    assert "note: Assuming 'v5_track' is null" in first.stdout  # the path notes come through
+    assert not (clone / "b.last.json").exists()  # a run on named files never writes the last-run file
+    accepted = sweep(clone, "--accept", "--baseline", baseline, CANDSEL)
     assert accepted.returncode == 0, accepted.stderr
-    again = sweep(clone, "--baseline", baseline, DST)
+    again = sweep(clone, "--baseline", baseline, CANDSEL)
     assert again.returncode == 0, again.stderr
-    assert re.match(r"^sweep: 0 new, 0 fixed, \d+ accepted, 0 files", again.stderr.splitlines()[-1]), again.stderr
+    assert re.match(r"^sweep: 0 new, 0 fixed, [1-9]\d* accepted, 0 files", again.stderr.splitlines()[-1]), again.stderr

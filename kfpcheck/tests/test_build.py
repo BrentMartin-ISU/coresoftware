@@ -63,6 +63,68 @@ def test_good_build_and_scope_name(work, monkeypatch):
     assert calls[0][0] == f"build-base-{config.load().release.replace('.', '_')}-{SHA}"
 
 
+def recording_container(order: list, libs: dict):
+    """Fake container: records each src, checks the prefix is not emptied between sources, installs libs[src.name]."""
+
+    def run(name, seconds, binds, script, args, *, log, **kw):
+        src, prefix = args[2], args[4]
+        assert prefix.is_dir()
+        order.append(
+            (src.name, sorted(p.name for p in (prefix / "lib").glob("*")) if (prefix / "lib").is_dir() else [])
+        )
+        (prefix / "lib").mkdir(exist_ok=True)
+        for lib in libs.get(src.name, []):
+            (prefix / "lib" / lib).write_text("lib")
+        log.write_text("make output\n")
+        return 0
+
+    return run
+
+
+def test_build_all_order(work, monkeypatch):
+    order = []
+    monkeypatch.setattr(jobs, "in_container", recording_container(order, {"a": ["liba.so"], "b": ["libb.so"]}))
+    removed = []
+    real_remove = jobs.remove_tree
+    monkeypatch.setattr(jobs, "remove_tree", lambda p: (removed.append(p), real_remove(p))[1])
+    prefix = config.WORK / "builds" / "stress"
+    (prefix / "old").mkdir(parents=True)
+    srcs = [work / "a", work / "b"]
+    assert build.build_all(srcs, prefix, work / "b.log", ["liba.so", "libb.so"]) is True
+    assert order == [("a", []), ("b", ["liba.so"])], "in order, the second sees what the first installed"
+    assert removed.count(prefix) == 1 and not (prefix / "old").exists()
+    assert (prefix / build.DONE).is_file()
+
+
+def test_build_all_missing_lib_no_marker(work, monkeypatch):
+    monkeypatch.setattr(jobs, "in_container", recording_container([], {"a": ["liba.so"]}))
+    prefix = config.WORK / "builds" / "stress"
+    assert build.build_all([work / "a", work / "b"], prefix, work / "b.log", ["liba.so", "libb.so"]) is False
+    assert not (prefix / build.DONE).exists() and not prefix.exists()
+
+
+def test_build_all_stops_at_first_failure(work, monkeypatch):
+    order = []
+    run = recording_container(order, {"a": ["liba.so"]})
+    monkeypatch.setattr(jobs, "in_container", lambda *a, **kw: (run(*a, **kw), 3)[1])
+    prefix = config.WORK / "builds" / "stress"
+    assert build.build_all([work / "a", work / "b"], prefix, work / "b.log", ["liba.so"]) is False
+    assert [o[0] for o in order] == ["a"] and not prefix.exists()
+
+
+def test_build_wrapper_unchanged(work, monkeypatch):
+    seen = []
+    monkeypatch.setattr(
+        build, "build_all", lambda srcs, prefix, log, libs: seen.append((srcs, prefix, log, libs)) or True
+    )
+    src, prefix = work / "s", work / "p"
+    assert build.build(src, prefix, work / "x.log") is True
+    assert seen == [([src], prefix, work / "x.log", [build.LIB.name])]
+    assert (
+        build.STRESS_PREFIX.parts[-2:] == ("builds", "stress") and build.STRESS_PREFIX.parent == build.NEW_PREFIX.parent
+    )
+
+
 def test_cached_base_not_rebuilt(work, monkeypatch):
     calls = []
     monkeypatch.setattr(jobs, "in_container", fake_container(True, calls))

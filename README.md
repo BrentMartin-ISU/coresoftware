@@ -36,3 +36,10 @@ The clang-analyzer sweep of KFP by hand, from the checkout root (`--accept` keep
 ```bash
 wsl.exe -- python3 ../coresoftware-devtools/tidy/sweep.py
 ```
+
+Verdicts on its hits and the write-up (`docs/sweep/write-up.md`), from the checkout root:
+
+```bash
+wsl.exe -- python3 ../coresoftware-devtools/tidy/audit.py --stub offline/packages/KFParticle_sPHENIX
+wsl.exe -- python3 ../coresoftware-devtools/tidy/writeup.py
+```

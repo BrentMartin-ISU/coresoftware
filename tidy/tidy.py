@@ -16,6 +16,7 @@ import json
 import re
 import subprocess
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 from typing import NamedTuple
 
@@ -23,6 +24,7 @@ import compile_commands
 import stack
 
 LINE = re.compile(r"^(?P<path>.+?):(?P<line>\d+):(?P<col>\d+): (?P<level>warning|error): (?P<rest>.*)$")
+NOTE = re.compile(r"^(?P<path>.+?):(?P<line>\d+):(?P<col>\d+): note: (?P<message>.*)$")
 CHECKS = re.compile(r"^(?P<message>.*) \[(?P<checks>[^\[\] ]+)\]$")
 
 
@@ -35,6 +37,45 @@ class Diagnostic(NamedTuple):
     checks: tuple[str, ...]
 
 
+class Note(NamedTuple):
+    path: str
+    line: int
+    col: int
+    message: str
+
+
+def _relative(path: str, prefix: str) -> str:
+    path = path.replace("\\", "/")
+    return path[len(prefix) :] if path.lower().startswith(prefix) else path
+
+
+def parse_paths(text: str, repo: str) -> dict[Diagnostic, list[tuple[Note, ...]]]:
+    """For each warning, the distinct paths that reached it, first seen first: a path is the note: lines after the
+    warning, up to the next warning or error (snippet lines in between are skipped). The analyzer explains a hit
+    with them. Kept apart from parse_diagnostics, so a hit reached by several paths stays one hit."""
+    prefix = repo.replace("\\", "/").rstrip("/").lower() + "/"
+    paths: dict[Diagnostic, list[tuple[Note, ...]]] = {}
+    hit: Diagnostic | None = None
+    notes: list[Note] = []
+
+    def close() -> None:
+        if hit is not None and notes and tuple(notes) not in paths[hit]:
+            paths[hit].append(tuple(notes))
+
+    for row in text.splitlines():
+        row = row.rstrip("\r")
+        if LINE.match(row):
+            close()
+            d = parse_diagnostics(row, repo)[0]
+            hit, notes = (d if d.level == "warning" else None), []
+            if hit is not None:
+                paths.setdefault(hit, [])
+        elif (n := NOTE.match(row)) and hit is not None:
+            notes.append(Note(_relative(n["path"], prefix), int(n["line"]), int(n["col"]), n["message"]))
+    close()
+    return paths
+
+
 def parse_diagnostics(text: str, repo: str) -> list[Diagnostic]:
     """Warnings and errors from clang-tidy output, paths made relative to repo, each once, in first-seen order."""
     prefix = repo.replace("\\", "/").rstrip("/").lower() + "/"
@@ -43,9 +84,7 @@ def parse_diagnostics(text: str, repo: str) -> list[Diagnostic]:
         m = LINE.match(row.rstrip("\r"))
         if not m:
             continue
-        path = m["path"].replace("\\", "/")
-        if path.lower().startswith(prefix):
-            path = path[len(prefix) :]
+        path = _relative(m["path"], prefix)
         c = CHECKS.match(m["rest"])
         message, checks = (c["message"], tuple(c["checks"].split(","))) if c else (m["rest"], ())
         seen.setdefault(Diagnostic(path, int(m["line"]), int(m["col"]), m["level"], message, checks), None)
@@ -63,11 +102,20 @@ def check_checkout(repo: Path) -> None:
         raise RuntimeError(f"{repo} is not a coresoftware checkout (run it from the checkout root)")
 
 
-def analyze(repo: Path, files: list[str], checks: str, header_filter: str) -> tuple[list[Diagnostic], dict[str, str]]:
-    """run-clang-tidy on the files, with the stack and compile_commands.json; returns the diagnostics and the stack
-    environment. Raises RuntimeError when it could not run (also used by sweep.py)."""
-    env = stack.stack_env(stack.release())
-    folder = compile_commands.write(repo, files, env)
+def analyze(
+    repo: Path,
+    files: list[str],
+    checks: str,
+    header_filter: str,
+    extra: Sequence[str] = (),
+    folder: Path | None = None,
+    env: dict[str, str] | None = None,
+) -> tuple[list[Diagnostic], dict[str, str], dict[Diagnostic, list[tuple[Note, ...]]]]:
+    """run-clang-tidy on the files, with the stack and compile_commands.json; returns the diagnostics, the stack
+    environment and each warning's paths (parse_paths). Raises RuntimeError when it could not run (also used by
+    sweep.py and cases.py)."""
+    env = env or stack.stack_env(stack.release())
+    folder = compile_commands.write(repo, files, env, extra, folder)
 
     cmd = ["run-clang-tidy", "-quiet", "-p", str(folder), "-header-filter", header_filter]
     if checks:
@@ -77,11 +125,12 @@ def analyze(repo: Path, files: list[str], checks: str, header_filter: str) -> tu
         p = subprocess.run(cmd, capture_output=True, text=True, errors="replace", env=env, cwd=repo)
     except FileNotFoundError:
         raise RuntimeError("no run-clang-tidy in the sPHENIX stack") from None
-    diagnostics = parse_diagnostics(p.stdout + "\n" + p.stderr, repo.as_posix())
+    output = p.stdout + "\n" + p.stderr
+    diagnostics = parse_diagnostics(output, repo.as_posix())
     if tool_failed(p.returncode, diagnostics):
         tail = " | ".join((p.stderr or p.stdout).strip().splitlines()[-3:])
         raise RuntimeError(f"run-clang-tidy failed (exit {p.returncode}): {tail}")
-    return diagnostics, env
+    return diagnostics, env, parse_paths(output, repo.as_posix())
 
 
 def run(argv: list[str]) -> int:
@@ -95,7 +144,7 @@ def run(argv: list[str]) -> int:
     repo = Path.cwd()
     check_checkout(repo)
     files = args.files or compile_commands.kfp_sources(repo)
-    diagnostics, env = analyze(repo, files, args.checks, args.header_filter)
+    diagnostics, env, _ = analyze(repo, files, args.checks, args.header_filter)
     folder = compile_commands.out_dir(repo)
 
     if args.json:
