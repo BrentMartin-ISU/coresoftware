@@ -89,8 +89,32 @@ ignores `.vscode`. Run a task with Terminal → Run Task.
 | KFP check, quick | the same with `--events 50 --no-scenarios` |
 | KFP check, refresh conditions | the same with `--refresh` (needs the tunnel) |
 | clang-tidy KFP | `tidy/tidy.py` on every KFParticle_sPHENIX `.cc`; the warnings land in the Problems panel |
+| clang-analyzer sweep KFP | `tidy/sweep.py` (below); only the hits new since the baseline land in the Problems panel |
 | dev-tools tests, fast | pytest in dev-tools without the slow WSL tests |
 
+## The analyzer sweep
+
+The push check and CI match patterns on single lines. `tidy/sweep.py` runs only the `clang-analyzer-*` checks, which
+follow paths through a function and across calls: null dereferences, use-after-free, leaks, uninitialised reads. The
+padding check (`optin.performance.Padding`, struct layout) is left out. It is slow and run by hand (the VS Code task, or
+`wsl.exe -- python3 ../coresoftware-devtools/tidy/sweep.py` from the checkout root), never from a hook, and it never
+refuses anything. It covers KFParticle_sPHENIX only, by decision (2026-12-13): other packages need their own flags from
+their `Makefile.am`, which is a separate step once KFP shows whether the hits are worth the review time.
+
+It goes through the same pipeline as `tidy.py` (`tidy.analyze`) and compares the hits with a baseline:
+`~/kfpcheck/tidy/<checkout folder>/sweep-baseline.json` in WSL, one per worktree. A hit's key is its file, checks
+and message, without the line (a `line N` inside the message is normalised too), so a hit whose line moved is not
+new; identical hits in one file are counted. Each run prints the new hits, `fixed:` and `not checked:` lines, and
+`sweep: N new, M fixed, K accepted, F files failed to compile, took Ts`.
+
+- The baseline changes only with `--accept`, which stores this run's hits. New hits keep showing until accepted or
+  fixed. The first run has no baseline, so every hit is new.
+- When a file fails to compile, no hit is reported `fixed`: the error may sit in a header, so which files were
+  analysed is unknown. The hits gone are `not checked`, and `--accept` refuses.
+- With files named (`sweep.py offline/packages/KFParticle_sPHENIX/KFParticle_DST.cc`, from the checkout root), only
+  those files' hits are compared or accepted; header hits are skipped, since a header's hit can't be pinned to one
+  `.cc`. A name that is not a file in the checkout stops the run (exit 2).
+- A baseline that exists but can't be read stops the run (exit 2) rather than counting as "no baseline".
 
 ## Adding a stricter check
 
@@ -99,9 +123,10 @@ only. Wildcards and `-name` lines are ignored, because they could change which c
 
 ## Tests
 
-`tests/test_compile_commands.py`, `tests/test_tidy.py` and `tests/test_pre_push.py` run anywhere. In them, WSL is
-replaced by a script that prints canned JSON. `tests/test_tidy_wsl.py` is marked slow: it runs the real stack on a
-shared clone of the checkout (about a minute).
+`tests/test_compile_commands.py`, `tests/test_tidy.py`, `tests/test_sweep.py` and `tests/test_pre_push.py` run
+anywhere. In them, WSL is replaced by a script that prints canned JSON, or the analysis by canned diagnostics.
+`tests/test_tidy_wsl.py` is marked slow: it runs the real stack on a shared clone of the checkout (a few minutes;
+the sweep test runs the analyzer three times on one file).
 
 ## Rollback to the bash hook
 

@@ -5,14 +5,21 @@ import re
 from pathlib import Path
 
 TEMPLATE = Path(__file__).resolve().parent.parent / "vscode" / "tasks.json"
-LABELS = ["KFP check", "KFP check, quick", "KFP check, refresh conditions", "clang-tidy KFP", "dev-tools tests, fast"]
+LABELS = [
+    "KFP check",
+    "KFP check, quick",
+    "KFP check, refresh conditions",
+    "clang-tidy KFP",
+    "clang-analyzer sweep KFP",
+    "dev-tools tests, fast",
+]
 
 
 def tasks() -> dict:
     return {t["label"]: t for t in json.loads(TEMPLATE.read_text(encoding="utf-8"))["tasks"]}
 
 
-def test_template_is_json_with_the_five_labels():
+def test_template_is_json_with_the_six_labels():
     assert list(tasks()) == LABELS
 
 
@@ -27,8 +34,9 @@ def test_no_distro_named():
 
 
 def test_tidy_task_has_matcher():
-    matcher = tasks()["clang-tidy KFP"]["problemMatcher"]
-    assert matcher["base"] == "$gcc" and matcher["fileLocation"] == ["relative", "${workspaceFolder}"]
+    for label in ("clang-tidy KFP", "clang-analyzer sweep KFP"):
+        matcher = tasks()[label]["problemMatcher"]
+        assert matcher["base"] == "$gcc" and matcher["fileLocation"] == ["relative", "${workspaceFolder}"]
 
 
 KFPCHECK = "wsl.exe --cd '${workspaceFolder}/../coresoftware-devtools' -- python3 -m kfpcheck check"

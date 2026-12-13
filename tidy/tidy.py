@@ -58,24 +58,20 @@ def tool_failed(returncode: int, diagnostics: list[Diagnostic]) -> bool:
     return returncode != 0 and not any(d.level == "error" for d in diagnostics)
 
 
-def run(argv: list[str]) -> int:
-    ap = argparse.ArgumentParser(prog="tidy.py")
-    ap.add_argument("--json", action="store_true")
-    ap.add_argument("--checks", default="")
-    ap.add_argument("--header-filter", default="KFParticle_sPHENIX")
-    ap.add_argument("files", nargs="*")
-    args = ap.parse_args(argv)
-
-    repo = Path.cwd()
+def check_checkout(repo: Path) -> None:
     if not (repo / ".clang-tidy").is_file():
         raise RuntimeError(f"{repo} is not a coresoftware checkout (run it from the checkout root)")
-    files = args.files or compile_commands.kfp_sources(repo)
+
+
+def analyze(repo: Path, files: list[str], checks: str, header_filter: str) -> tuple[list[Diagnostic], dict[str, str]]:
+    """run-clang-tidy on the files, with the stack and compile_commands.json; returns the diagnostics and the stack
+    environment. Raises RuntimeError when it could not run (also used by sweep.py)."""
     env = stack.stack_env(stack.release())
     folder = compile_commands.write(repo, files, env)
 
-    cmd = ["run-clang-tidy", "-quiet", "-p", str(folder), "-header-filter", args.header_filter]
-    if args.checks:
-        cmd += ["-checks", args.checks]
+    cmd = ["run-clang-tidy", "-quiet", "-p", str(folder), "-header-filter", header_filter]
+    if checks:
+        cmd.append(f"-checks={checks}")  # one argument: a list starting with "-" would read as an option
     cmd += [re.escape(f"{repo.as_posix()}/{f}") + "$" for f in files]
     try:
         p = subprocess.run(cmd, capture_output=True, text=True, errors="replace", env=env, cwd=repo)
@@ -85,6 +81,22 @@ def run(argv: list[str]) -> int:
     if tool_failed(p.returncode, diagnostics):
         tail = " | ".join((p.stderr or p.stdout).strip().splitlines()[-3:])
         raise RuntimeError(f"run-clang-tidy failed (exit {p.returncode}): {tail}")
+    return diagnostics, env
+
+
+def run(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="tidy.py")
+    ap.add_argument("--json", action="store_true")
+    ap.add_argument("--checks", default="")
+    ap.add_argument("--header-filter", default="KFParticle_sPHENIX")
+    ap.add_argument("files", nargs="*")
+    args = ap.parse_args(argv)
+
+    repo = Path.cwd()
+    check_checkout(repo)
+    files = args.files or compile_commands.kfp_sources(repo)
+    diagnostics, env = analyze(repo, files, args.checks, args.header_filter)
+    folder = compile_commands.out_dir(repo)
 
     if args.json:
         version = subprocess.run(["clang-tidy", "--version"], capture_output=True, text=True, env=env).stdout

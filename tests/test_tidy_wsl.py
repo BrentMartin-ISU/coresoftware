@@ -1,6 +1,7 @@
 """tidy/tidy.py for real: WSL, the sPHENIX stack from CVMFS, a shared clone of ../coresoftware. Slow (minutes)."""
 
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -64,3 +65,23 @@ def test_deletion_breaks_compile(clone):
         assert any(d["path"] == DST for d in errors)
     finally:
         path.write_bytes(original)
+
+
+def sweep(repo: Path, *args: str) -> subprocess.CompletedProcess:
+    script = to_wsl(DEVTOOLS / "tidy" / "sweep.py")
+    cmd = ["wsl.exe", "-d", DISTRO, "--cd", str(repo), "--", "python3", script, *args]
+    return subprocess.run(cmd, capture_output=True, text=True, timeout=1200)
+
+
+def test_sweep_accept_then_quiet(clone):
+    baseline = to_wsl(clone / "b.json")
+    first = sweep(clone, "--baseline", baseline, DST)
+    assert first.returncode == 0, first.stderr
+    assert re.match(
+        r"^sweep: \d+ new, 0 fixed, 0 accepted, 0 files failed to compile, took \d+s$", first.stderr.splitlines()[-1]
+    ), first.stderr
+    accepted = sweep(clone, "--accept", "--baseline", baseline, DST)
+    assert accepted.returncode == 0, accepted.stderr
+    again = sweep(clone, "--baseline", baseline, DST)
+    assert again.returncode == 0, again.stderr
+    assert re.match(r"^sweep: 0 new, 0 fixed, \d+ accepted, 0 files", again.stderr.splitlines()[-1]), again.stderr

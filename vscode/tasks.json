@@ -34,6 +34,14 @@
       "problemMatcher": { "base": "$gcc", "fileLocation": ["relative", "${workspaceFolder}"] }
     },
     {
+      "label": "clang-analyzer sweep KFP",
+      "detail": "clang-analyzer over KFParticle_sPHENIX, in WSL; only hits new since the accepted baseline",
+      "type": "process",
+      "command": "wsl.exe",
+      "args": ["--cd", "${workspaceFolder}", "--", "python3", "../coresoftware-devtools/tidy/sweep.py"],
+      "problemMatcher": { "base": "$gcc", "fileLocation": ["relative", "${workspaceFolder}"] }
+    },
+    {
       "label": "dev-tools tests, fast",
       "detail": "pytest in coresoftware-devtools without the slow (WSL) tests",
       "type": "process",
