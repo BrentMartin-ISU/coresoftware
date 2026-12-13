@@ -8,7 +8,7 @@ back afterwards, so the hooks see exactly what will be committed.
 
 | Moment | Hook id | Refuses | Only warns |
 |---|---|---|---|
-| commit | `no-cr`, `final-newline` | CR characters in a staged text file; a staged text file without a final newline | — |
+| commit | `line-endings`, `final-newline` | CRLF in a staged text file (rewritten to LF: add it again); a staged text file without a final newline | — |
 | commit | `project-rules` (`rules.py`) | the project rules below | — |
 | commit | `clang-format-warn` (`clang_format_warn.py`) | — | clang-format (the repo's `.clang-format`) would change a *changed* line |
 | message | `no-pr-refs` | a PR or issue reference: `#<number>`, `owner/repo#<number>`, `GH-<number>`, or a `github.com/.../pull/<n>` or `/issues/<n>` link. Once pushed, GitHub adds a permanent "mentioned" entry to that PR | — |

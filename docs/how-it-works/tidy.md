@@ -204,13 +204,13 @@ entry for every hit of the last run that has none. Nothing rewrites an entry.
 - **no verdict yet**: no entry, or a stub with `verdict = ""`;
 - **draft**: `who = "Claude (draft)"`;
 - **carried (was: ...)**: an entry whose message matches no hit, with exactly one unjudged hit in the same file and
-  check (an LLVM upgrade rewording a message). Confirm it by changing the entry's `message` to the new one;
+  check (an LLVM upgrade rewording a message). Confirm it by changing the entry's `message` to the new one (`--stub` adds no entry for a carried hit);
 - **matches no hit**: any other entry whose hit is gone.
 
 A package is **done** when its last full run had no built file failing to compile, the cases passed on the same
 release (`tidy/cases.py` writes its result beside its build folder), and every hit is judged, with no entry
-matching no hit. `sweep.py --list-packages` ends each line with `, N without verdict, done` or `, not done: <first
-reason>`; a last run from before the done-check says "rerun the sweep".
+matching no hit. `sweep.py --list-packages` ends each line with `, N without verdict, B blind spots, done` or `, not done:
+<first reason>` (the blind spots stand beside every line, so 0 hits never reads as clean); a last run from before the done-check says "rerun the sweep".
 
 `python3 ../coresoftware-devtools/tidy/writeup.py` (VS Code: "sweep write-up"; `--out PATH` to write elsewhere)
 writes `docs/sweep/write-up.md` in dev-tools: the cases result, the blind-spot table, one row per package that ran

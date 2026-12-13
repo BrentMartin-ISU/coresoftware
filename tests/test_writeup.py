@@ -87,3 +87,10 @@ def test_cases_and_done_line():
     text = one(run_with(hit("p/A.cc", 1, "m")), [entry("m", "real")])
     assert "cases: ok on r" in text and "\ndone\n" in text
     assert "not done: 1 hits without a verdict" in one(run_with(hit("p/A.cc", 1, "m")), [])
+
+
+def test_zero_hits_row_shows_blind_spots():
+    # the spec: "the package line always shows the blind-spot list beside it", the summary row included
+    text = render([("p", run_with(), [])], CASES_OK, BLIND, "/home/u")
+    [row] = [line for line in text.splitlines() if line.startswith("| p |")]
+    assert row.endswith("| done, 1 blind spots |")

@@ -9,7 +9,7 @@ before it pushes. If the program exits non-zero, git stops. We no longer write t
 
 | Moment | Hook id | What it does | Refuses? |
 |---|---|---|---|
-| `git commit`, before the message | `no-cr` | finds CR characters in staged text files | yes |
+| `git commit`, before the message | `line-endings` | rewrites CRLF to LF in staged text files (add them again) | yes |
 | | `final-newline` | finds staged text files that don't end with a newline | yes |
 | | `project-rules` | R1–R3 (KFParticle) and R5 (private names) on **added** lines | yes |
 | | `clang-format-warn` | shows what clang-format would change on the changed lines; silent while finishing a merge (upstream's format is not ours to fix) | no, warns only |
@@ -24,7 +24,8 @@ The push check is described in its own note, `tidy.md`.
 
 ## Where each rule lives
 
-- `no-cr`, `final-newline`, `no-pr-refs`: in `.pre-commit-config.yaml` itself, as regular expressions
+- `final-newline`, `no-pr-refs`: in `.pre-commit-config.yaml` itself, as regular expressions; `line-endings`:
+  `hooks/line_endings.py`
   (`language: pygrep`, pre-commit's built-in grep). There is no script behind them.
 - R1, R2, R3, R5: `hooks/rules.py`. It reads `git diff --cached` and checks only the `+` lines, so existing code never
   blocks a commit. Line comments are ignored by R1–R3.
@@ -61,7 +62,7 @@ the worktrees must stay siblings of `coresoftware-devtools`. A worktree made som
 
 ## Adding a rule
 
-- A plain "this text must never appear" rule: add a `pygrep` hook to `.pre-commit-config.yaml`. Copy `no-cr`.
+- A plain "this text must never appear" rule: add a `pygrep` hook to `.pre-commit-config.yaml`. Copy `final-newline`.
 - A rule that needs the diff, such as "only on added lines" or "only in this package": add a function to
   `hooks/rules.py` next to `kfp_rule_hits`, and call it from `main`.
 - Either way, add a test first: a case in `tests/test_rules.py`, or one in `tests/test_precommit_e2e.py` if it is a
@@ -73,11 +74,12 @@ the worktrees must stay siblings of `coresoftware-devtools`. A worktree made som
 ## Line endings
 
 The clone has `core.autocrlf=false`, so files on disk are byte-for-byte what is in git: LF. This matters because
-`pygrep` reads the file on disk, not git's copy. Before the switch, files on disk were CRLF and `no-cr` would have
-refused every commit.
+The hooks read the file on disk, not git's copy. Before the switch, files on disk were CRLF and every commit would
+have been stopped.
 
-If a Windows tool keeps writing CRLF, `no-cr` refuses the commit and names the file. If that becomes a nuisance, an
-autoconverter (a hook that rewrites CRLF to LF and asks you to re-stage) can be added.
+When a Windows tool writes CRLF (Python's `write_text` does), `line-endings` rewrites the file to LF and stops the
+commit: add the file again and commit. A file that already has CR in the last commit (an upstream coresoftware file)
+is not rewritten, as that would change every line: the hook names it and stops, for a hand decision.
 
 ## Installing on a fresh clone
 

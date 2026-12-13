@@ -279,7 +279,8 @@ def status(repo: Path, package: str) -> str:
     except RuntimeError as e:
         return f"{line}, {e}"
     done = ", done" if not reasons else f", not done: {reasons[0]}"
-    return f"{line}, {audit.without_verdict(m, hits)} without verdict{done}"
+    blind = sum(e.get("flagged") is False for e in cases.load_expected().values())  # beside every 0 hits
+    return f"{line}, {audit.without_verdict(m, hits)} without verdict, {blind} blind spots{done}"
 
 
 def run(argv: list[str]) -> int:

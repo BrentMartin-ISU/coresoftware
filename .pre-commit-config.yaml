@@ -9,10 +9,10 @@ default_stages: [pre-commit]
 repos:
   - repo: local
     hooks:
-      - id: no-cr
-        name: no CR characters (line endings must be LF)
-        language: pygrep
-        entry: '\r'
+      - id: line-endings
+        name: line endings CRLF rewritten to LF (add the files again)
+        language: unsupported
+        entry: python ../coresoftware-devtools/hooks/line_endings.py
         types: [text]
       - id: final-newline
         name: text files end with a newline

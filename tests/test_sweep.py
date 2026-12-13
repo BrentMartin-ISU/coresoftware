@@ -472,7 +472,10 @@ def test_list_packages_shows_done(tmp_path, monkeypatch, capsys):
     result.parent.mkdir(parents=True, exist_ok=True)
     result.write_text(json.dumps({"ok": True, "release": "test-release", "failed": []}), encoding="utf-8")
     capsys.readouterr()
-    assert listing(tmp_path, monkeypatch, capsys)[0].endswith(", not done: 1 hits without a verdict")
+    blind = sum(e.get("flagged") is False for e in cases.load_expected().values())
+    assert listing(tmp_path, monkeypatch, capsys)[0].endswith(
+        f", 1 without verdict, {blind} blind spots, not done: 1 hits without a verdict"
+    )
     target.write_text(audit.stub_text([(("pkg/A.cc", NULL, "m"), 1)], "d").replace('verdict = ""', 'verdict = "real"')
                       .replace('reason = ""', 'reason = "r"').replace('who = ""', 'who = "B"'), encoding="utf-8")  # fmt: skip
-    assert listing(tmp_path, monkeypatch, capsys)[0].endswith(", 0 without verdict, done")
+    assert listing(tmp_path, monkeypatch, capsys)[0].endswith(f", 0 without verdict, {blind} blind spots, done")

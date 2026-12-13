@@ -94,7 +94,7 @@ def _package(name: str, run: dict, entries: list[Entry], result: dict | None, bl
     count = Counter(x.verdict for x in m.judged.values())
     row = [len(run["files"]), len(run["failed_built"]) if "failed_built" in run else "?", len(run["not_built"])]
     row += [sum(found.values()), *(count[v] for v in VERDICT_ORDER), audit.without_verdict(m, found)]
-    row.append("done" if not reasons else "not done")
+    row.append(f"{'done' if not reasons else 'not done'}, {blind} blind spots")  # never a bare "0 hits, done"
     return rows, row
 
 

@@ -154,3 +154,21 @@ def test_old_last_run_not_done():
 def test_each_reason(run_over, cases_result, entries, reason):
     run_ = run_with(**run_over)
     assert reason in audit.done_reasons(run_, cases_result, match(entries, audit.hits(run_)))
+
+
+def test_stub_skips_a_carried_hit(tmp_path, monkeypatch):
+    # after an LLVM upgrade rewords a message, --stub must not add an entry that turns the carry into an orphan
+    (tmp_path / ".clang-tidy").write_text("", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(audit.sweep.compile_commands, "out_dir", lambda repo: tmp_path / "out")
+    target = tmp_path / "audit" / "pkg.toml"
+    monkeypatch.setattr(audit, "audit_path", lambda package: target)
+    last = audit.sweep.last_run(audit.sweep.baseline_path(tmp_path, "pkg"))
+    last.parent.mkdir(parents=True)
+    last.write_text(json.dumps({"hits": [{"file": "pkg/A.cc", "check": NULL, "message": "new", "line": 1, "col": 1,
+                                          "paths": []}]}), encoding="utf-8")  # fmt: skip
+    old = stub_text([(("pkg/A.cc", NULL, "old"), 1)], "d").replace('verdict = ""', 'verdict = "real"')
+    target.parent.mkdir(parents=True)
+    target.write_bytes(old.replace('reason = ""', 'reason = "r"').replace('who = ""', 'who = "B"').encode())
+    assert audit.main(["--stub", "pkg"]) == 0
+    assert target.read_text(encoding="utf-8").count("[[hit]]") == 1

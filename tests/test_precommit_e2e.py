@@ -69,12 +69,14 @@ def test_clean_commit_passes(layout):
 def test_each_commit_hook_runs_once(layout):
     # without default_stages, pre-commit 4 also ran every commit hook again at the commit-msg stage
     rc, out = commit(layout, {"a.txt": b"hello\n"})
-    assert rc == 0 and out.count("project rules R1-R3") == 1 and out.count("no CR characters") == 1
+    assert rc == 0 and out.count("project rules R1-R3") == 1 and out.count("line endings") == 1
 
 
-def test_cr_refused(layout):
+def test_crlf_fixed_then_committed(layout):
     rc, out = commit(layout, {"a.txt": b"hello\r\n"})
-    assert rc != 0 and "no-cr" in out
+    assert rc != 0 and "line-endings" in out and (layout / "a.txt").read_bytes() == b"hello\n"
+    git(layout, "add", "a.txt")  # added again, as LF
+    assert commit(layout, {})[0] == 0
 
 
 def test_missing_final_newline_refused(layout):

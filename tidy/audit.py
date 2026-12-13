@@ -190,8 +190,11 @@ def stub(repo: Path, package: str) -> str:
     if run is None:
         raise RuntimeError(f"{package} has no sweep run yet: run sweep.py --package {package} first")
     path = audit_path(package)
-    have = {x.key for x in load(path)}
-    missing = [(k, n) for k, n in sorted(hits(run).items()) if k not in have]
+    entries = load(path)
+    found = hits(run)
+    # a carried hit keeps its old entry until Brent edits the message: a stub for it would orphan that verdict
+    have = {x.key for x in entries} | set(match(entries, found).carried)
+    missing = [(k, n) for k, n in sorted(found.items()) if k not in have]
     if missing:
         old = path.read_text(encoding="utf-8") if path.exists() else ""
         path.parent.mkdir(parents=True, exist_ok=True)
