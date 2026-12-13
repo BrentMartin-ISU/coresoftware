@@ -1,0 +1,7 @@
+{
+  "include": ["hooks", "review", "tidy", "kfpcheck", "tests"],
+  "exclude": ["**/__pycache__", "review/runs", "tidy/logs"],
+  "pythonVersion": "3.12",
+  "pythonPlatform": "Linux",
+  "extraPaths": ["hooks", "tidy", "review"]
+}

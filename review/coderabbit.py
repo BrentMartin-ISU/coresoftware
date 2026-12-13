@@ -23,7 +23,7 @@ def _title(d: dict) -> str:
     if d.get("title"):
         return d["title"]
     heads = [h for h in BOLD.findall(d.get("comment", "")) if h != "Unverified finding"]
-    return heads[0] if heads else d.get("comment", "").splitlines()[0]
+    return heads[0] if heads else next(iter(d.get("comment", "").splitlines()), "")
 
 
 def parse(stdout: str) -> ReviewerResult:

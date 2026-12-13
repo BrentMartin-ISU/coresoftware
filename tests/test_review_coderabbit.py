@@ -29,6 +29,13 @@ def test_parse_trial_output():
     assert "apt-mark showmanual" in r.findings[2].detail
 
 
+def test_parse_finding_without_title_or_comment():
+    # an empty comment used to raise IndexError, and the run lost every finding as "failed"
+    r = coderabbit.parse('{"type": "finding", "fileName": "a.py", "startLine": 3, "comment": ""}\n{"type": "complete"}')
+    assert r.status == "ok"
+    assert [(f.file, f.title) for f in r.findings] == [("a.py", "")]
+
+
 def test_parse_no_complete_line():
     text = (FIXTURES / "coderabbit.ndjson").read_text(encoding="utf-8")
     r = coderabbit.parse("\n".join(x for x in text.splitlines() if '"complete"' not in x))

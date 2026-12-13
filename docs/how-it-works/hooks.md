@@ -96,6 +96,25 @@ git config --unset core.hooksPath               # pre-commit refuses to install 
 ../coresoftware-devtools/.venv/Scripts/pre-commit install -c ../coresoftware-devtools/.pre-commit-config.yaml -t pre-commit -t commit-msg -t pre-push
 ```
 
+## pyright (Claude's Python checker, not a hook)
+
+pyright is pinned in `requirements-hooks.txt` with its `nodejs` extra, so Node comes from a hash-pinned wheel and
+nothing is downloaded when it runs. It checks types: a value that may be `None` used without a check, a wrong
+argument type, a name a module doesn't have. Two ways it runs, both report only:
+
+- Claude's language server: the Claude Code plugin `pyright-lsp` starts `pyright-langserver` from PATH, and Claude
+  sees its errors after each edit of a `.py` file. PATH reaches the venv through one hard link,
+  `%USERPROFILE%\.local\bin\pyright-langserver.exe` → `.venv\Scripts\pyright-langserver.exe` (a symbolic link needs
+  admin rights). The launcher holds only the venv's python path, so it survives pip upgrades; recreate it if the
+  venv moves: `New-Item -ItemType HardLink -Path <link> -Target <venv exe>`.
+- By hand: `.venv/Scripts/pyright` (all of dev-tools, about 10 s).
+
+`pyrightconfig.json`: the import paths mirror `pytest.ini`'s `pythonpath`; everything is checked as Linux, because
+kfpcheck runs in WSL (os.getuid, fcntl) and the Windows-only lock in `review/checkout.py` is behind `os.name`.
+Per-folder platforms (`executionEnvironments`) were tried and ignored by pyright 1.1.414.
+
+Removing it: `claude plugin uninstall pyright-lsp`, delete the hard link, and drop the two lines from the pins.
+
 ## Rollback to the old bash hooks
 
 In `coresoftware`, in Git Bash:
