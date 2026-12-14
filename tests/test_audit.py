@@ -172,3 +172,72 @@ def test_stub_skips_a_carried_hit(tmp_path, monkeypatch):
     target.write_bytes(old.replace('reason = ""', 'reason = "r"').replace('who = ""', 'who = "B"').encode())
     assert audit.main(["--stub", "pkg"]) == 0
     assert target.read_text(encoding="utf-8").count("[[hit]]") == 1
+
+
+VCALL = "clang-analyzer-optin.cplusplus.VirtualCall"
+
+
+def vhit(cls: str, method: str, when: str = "destruction", file: str = "p/A.cc") -> dict:
+    message = f"Call to virtual method '{cls}::{method}' during {when} bypasses virtual dispatch"
+    return {"file": file, "line": 1, "col": 1, "check": VCALL, "message": message, "paths": []}
+
+
+def test_rule_draft_is_not_judged():
+    entry = e(who="rule (draft)")
+    assert match([entry], Counter({K: 1})).drafts == {K: entry}
+
+
+def test_rule_dead_store_and_float_counter(tmp_path):
+    run_ = {"hits": [{**vhit("A", "R"), "check": "clang-analyzer-deadcode.DeadStores", "message": "Value stored"},
+                     {**vhit("A", "R"), "check": "clang-analyzer-security.FloatLoopCounter", "message": "float"}]}  # fmt: skip
+    drafts = audit.rule_drafts(run_, audit.class_index(tmp_path))
+    assert {v for v, _ in drafts.values()} == {"false-alarm"}
+    assert all("not a bug" in why for _, why in drafts.values())
+
+
+def test_rule_virtual_call_without_subclass(tmp_path):
+    (tmp_path / "A.h").write_text("class A : public PHObject\n{\n  virtual void Reset();\n};\n", encoding="utf-8")
+    [(verdict, why)] = audit.rule_drafts({"hits": [vhit("A", "Reset")]}, audit.class_index(tmp_path)).values()
+    assert verdict == "false-alarm" and "no class derives from A" in why
+
+
+def test_rule_virtual_call_overridden_below_is_unsure(tmp_path):
+    (tmp_path / "A.h").write_text("class A\n{\n  virtual void Reset();\n};\n", encoding="utf-8")
+    (tmp_path / "B.h").write_text("class B : public A\n{\n  int x;\n};\n", encoding="utf-8")
+    (tmp_path / "C.h").write_text("class C final : public B\n{\n  void Reset() override;\n};\n", encoding="utf-8")
+    [(verdict, why)] = audit.rule_drafts({"hits": [vhit("A", "Reset")]}, audit.class_index(tmp_path)).values()
+    assert verdict == "unsure" and "C" in why
+
+
+def test_rule_virtual_call_subclass_without_override(tmp_path):
+    (tmp_path / "A.h").write_text("class A\n{\n  virtual void Reset();\n};\n", encoding="utf-8")
+    (tmp_path / "B.h").write_text("class B : public A\n{\n  void Other();\n};\n", encoding="utf-8")
+    [(verdict, why)] = audit.rule_drafts({"hits": [vhit("A", "Reset")]}, audit.class_index(tmp_path)).values()
+    assert verdict == "false-alarm" and "B" in why
+
+
+def test_rules_skip_other_hits_and_outside_files(tmp_path):
+    other = {**vhit("A", "R"), "check": NULL, "message": "null"}
+    outside = vhit("Acts::X", "f", file="/cvmfs/r/include/Acts/X.hpp")
+    assert audit.rule_drafts({"hits": [other, outside]}, audit.class_index(tmp_path)) == {}
+
+
+def test_rules_cli_appends_only_missing(tmp_path, monkeypatch):
+    (tmp_path / ".clang-tidy").write_text("", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(audit.sweep.compile_commands, "out_dir", lambda repo: tmp_path / "out")
+    target = tmp_path / "audit" / "pkg.toml"
+    monkeypatch.setattr(audit, "audit_path", lambda package: target)
+    monkeypatch.setattr(audit.sweep, "packages", lambda repo: ["pkg"])
+    dead = {**vhit("A", "R", file="pkg/A.cc"), "check": "clang-analyzer-deadcode.DeadStores", "message": "Value"}
+    run_ = {"hits": [vhit("A", "Reset", file="pkg/A.cc"), dead, {**dead, "check": NULL, "message": "null"}]}
+    last = audit.sweep.last_run(audit.sweep.baseline_path(tmp_path, "pkg"))
+    last.parent.mkdir(parents=True)
+    last.write_text(json.dumps(run_), encoding="utf-8")
+    old = stub_text([(("pkg/A.cc", "clang-analyzer-deadcode.DeadStores", "Value"), 1)], "2026-12-01")
+    target.parent.mkdir(parents=True)
+    target.write_text(old, encoding="utf-8")
+    assert audit.main(["--rules"]) == 0
+    text = target.read_text(encoding="utf-8")
+    assert text.startswith(old) and text.count("[[hit]]") == 2 and 'who = "rule (draft)"' in text
+    assert [x.verdict for x in load(target)] == ["", "false-alarm"]  # the stub stays; the null hit is not a rule's

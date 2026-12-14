@@ -146,6 +146,16 @@ unverified claim; see Accepted risks.
 1 → 2 → 3 → 4, each its own plan; 5 after 4. 1 and 2 are the first plan: they make a single package's result
 trustworthy before coverage grows.
 
+Agreed with Brent 2026-12-13, after the first full sweep:
+- Fix the tool issues in `audit/known-issues.md` first (header hits counted per including package before anything
+  else), then audit the hits.
+- 5 (runtime) is needed: the bugs found by hand on real data (vertex finder, streak filter, TPC clusterizer) are all
+  blind spots of the static sweep (`tidy/cases/`).
+- 6, later: a **report-only pre-push step** running the analyzer on the branch's changed `.cc` files and showing hits
+  new against that package's baseline. It never refuses a push (the hooks' refusals stay the CI checks). Only after the
+  baselines are audited and header hits are counted once, or every push would show other packages' header hits.
+  Cost to measure first: about a minute for KFP's 11 files.
+
 ## Accepted risks
 
 - **Unverified: packages compile with the generic include paths plus their defines.** 28 Makefile.am use

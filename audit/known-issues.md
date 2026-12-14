@@ -5,6 +5,17 @@ Each line: what goes wrong, when, and what to do about it. Remove a line when it
 
 ## Can change the numbers
 
+- **Hits in headers outside the package are counted in it.** Analyzer warnings whose path ends in another
+  package's header or a release header (trackreco shows `offline/framework/phool/PHPointerList.h` and three Acts
+  headers under the release) are kept despite the header filter, so the same header hit is counted again in every
+  package that includes it: the include fan-out the design rules out. Cause (checked 2026-12-13): clang-tidy keeps a
+  header warning when the analyzer's path starts in the package's `.cc` (trackreco's `DSTClusterPruning.cc:61` ends in
+  `phool/PHPointerList.h:90`; the same hit appears in trackreco, tpccalib, g4eval and g4tpc, never in phool's own
+  sweep, so dropping it would lose it). **Chosen fix (plan A, Brent 2026-12-13, to plan after the audit):** keep
+  outside hits in the package baselines (new/fixed per package still work), but count, show and judge each once,
+  under the package owning the file, with "reached from: <packages>"; its verdict lives in the owner's audit file.
+  Hits in release headers (Acts under the release) go to an "outside coresoftware" section with `audit/_release.toml`.
+  Rejected: dropping outside hits (loses bugs only callers can trigger); counting in one includer (arbitrary).
 - **Package prefixes overlap in the header filter.** A package's header filter is its folder as a prefix, so
   `offline/packages/tpc` also takes headers from `offline/packages/tpccalib/`, and `trackbase` from
   `trackbase_historic/`. A header hit there can be counted in two packages. Check the full sweep's results for a hit

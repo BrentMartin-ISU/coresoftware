@@ -5,7 +5,10 @@
 Reads the last-run file of every package of the checkout (sweep.py), the cases result (cases.py) and the audit files
 (audit.py), and writes Markdown, by default to docs/sweep/write-up.md in dev-tools. Per package: the done-check, the
 blind-spot count (0 hits never stands alone), the files not built or failed, then the hits: those needing a verdict
-first, then real, unsure, false-alarm, then audit entries that match no hit. The home folder is written as ~.
+first, then real, unsure, then audit entries that match no hit. Hits in files outside the checkout (release
+headers) go to an Outside coresoftware section at the end; every false alarm, drafted or confirmed, goes to
+the False alarms section after it, per package, so the package sections hold only what needs a look. The home
+folder is written as ~.
 """
 
 import argparse
@@ -23,6 +26,7 @@ from tidy import Note, check_checkout
 
 OUT = Path(__file__).resolve().parent.parent / "docs" / "sweep" / "write-up.md"
 VERDICT_ORDER = ("real", "unsure", "false-alarm")
+FALSE_ALARM = "false-alarm"
 
 
 def _cases_line(result: dict | None) -> str:
@@ -55,8 +59,20 @@ def _judged(x: Entry) -> str:
     return f"{x.verdict}: {x.reason} ({x.who}, {x.date})"
 
 
-def _package(name: str, run: dict, entries: list[Entry], result: dict | None, blind: int) -> tuple[list[str], list]:
-    """The package's section, and its row of the summary table."""
+def _end_block(name: str, items: list[tuple[Key, str]], copies: dict[Key, list[dict]]) -> list[str]:
+    """A package's part of a section at the end of the write-up; [] when it has nothing there."""
+    if not items:
+        return []
+    rows = [f"### {name}", ""]
+    for k, state in sorted(items):
+        rows += _hit_block(k, copies[k], state)
+    return [*rows, ""]
+
+
+def _package(
+    name: str, run: dict, entries: list[Entry], result: dict | None, blind: int
+) -> tuple[list[str], list, list[str], list[str]]:
+    """The package's section, its summary row, and its parts of the Outside coresoftware and False alarms sections."""
     found = audit.hits(run)
     m: Match = audit.match(entries, found)
     reasons = audit.done_reasons(run, result, m)
@@ -70,17 +86,17 @@ def _package(name: str, run: dict, entries: list[Entry], result: dict | None, bl
     rows.append("")
 
     needs = (
-        [(k, "no verdict yet") for k in m.unjudged]
+        [(k, "no verdict yet") for k in m.unjudged if not k[0].startswith("/")]
         + [(k, f"needs re-check (count {x.count} → {n}): was {_judged(x)}") for k, (x, n) in m.recheck.items()]
         + [(k, f"carried (was: {x.message}): {_judged(x)}") for k, x in m.carried.items()]
-        + [(k, f"draft by {x.who}: {_judged(x)}") for k, x in m.drafts.items()]
+        + [(k, f"draft by {x.who}: {_judged(x)}") for k, x in m.drafts.items() if x.verdict != FALSE_ALARM]
     )
     if needs:
         rows += ["### needs a verdict", ""]
         for k, state in sorted(needs):
             rows += _hit_block(k, copies[k], state)
         rows.append("")
-    for verdict in VERDICT_ORDER:
+    for verdict in VERDICT_ORDER[:-1]:
         mine = sorted((k, x) for k, x in m.judged.items() if x.verdict == verdict)
         if mine:
             rows += [f"### {verdict}", ""]
@@ -91,11 +107,18 @@ def _package(name: str, run: dict, entries: list[Entry], result: dict | None, bl
         rows += ["### verdicts that match no hit", ""]
         rows += [f"- `{x.file}` `{x.check}`: {x.message} — {_judged(x) if x.verdict else 'empty'}" for x in m.orphans]
         rows.append("")
+    false_alarms = sorted(
+        [(k, f"draft by {x.who}: {_judged(x)}") for k, x in m.drafts.items() if x.verdict == FALSE_ALARM]
+        + [(k, _judged(x)) for k, x in m.judged.items() if x.verdict == FALSE_ALARM]
+    )
+    outside = [(k, "outside coresoftware, waits for plan A") for k in m.unjudged if k[0].startswith("/")]
     count = Counter(x.verdict for x in m.judged.values())
     row = [len(run["files"]), len(run["failed_built"]) if "failed_built" in run else "?", len(run["not_built"])]
-    row += [sum(found.values()), *(count[v] for v in VERDICT_ORDER), audit.without_verdict(m, found)]
+    drafted = Counter(x.verdict for x in m.drafts.values())
+    cells = [f"{count[v]} + {drafted[v]} draft" if drafted[v] else count[v] for v in VERDICT_ORDER]
+    row += [sum(found.values()), *cells, audit.without_verdict(m, found)]
     row.append(f"{'done' if not reasons else 'not done'}, {blind} blind spots")  # never a bare "0 hits, done"
-    return rows, row
+    return rows, row, _end_block(name, outside, copies), _end_block(name, false_alarms, copies)
 
 
 def render(
@@ -109,17 +132,28 @@ def render(
     rows += ["What the sweep cannot see (the rebuilt-bug cases it misses, `tidy/cases/expected.toml`):", ""]
     rows += ["| case | why the sweep misses it |", "|---|---|", *(f"| {c} | {why} |" for c, why in blind), ""]
     head = "| package | files | built failures | not built | hits | real | unsure | false-alarm | without verdict | |"
-    table, sections, never = [head, "|---" * 10 + "|"], [], 0
+    table, sections, outside, false_alarms, never = [head, "|---" * 10 + "|"], [], [], [], 0
     for name, run, entries in packages:
         if run is None:
             never += 1
         elif "unreadable" in run:
             table.append(f"| {name} | {run['unreadable']} |" + " |" * 8)
         else:
-            section, row = _package(name, run, entries, cases_result, len(blind))
+            section, row, out, fa = _package(name, run, entries, cases_result, len(blind))
+            outside += out
+            false_alarms += fa
             table.append(f"| {name} | " + " | ".join(str(v) for v in row) + " |")
             sections += section
     rows += ["## Packages", "", *table, "", f"{never} packages never run", "", *sections]
+    rows += ["## Outside coresoftware", "", "Hits in release headers, per package: no verdict until plan A.", ""]
+    rows += outside
+    rows += [
+        "## False alarms",
+        "",
+        "Drafted and confirmed false alarms, per package (drafts still need a verdict).",
+        "",
+    ]
+    rows += false_alarms
     text = "\n".join(rows).rstrip("\n") + "\n"
     return text.replace(home.rstrip("/") + "/", "~/") if home else text
 

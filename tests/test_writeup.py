@@ -37,8 +37,8 @@ def one(run: dict | None, entries: list[Entry]) -> str:
 def test_order_real_unsure_false_alarm():
     run = run_with(hit("p/A.cc", 1, "fa"), hit("p/A.cc", 2, "re"), hit("p/A.cc", 3, "un"))
     text = one(run, [entry("fa", "false-alarm"), entry("re", "real"), entry("un", "unsure")])
-    real, unsure, fa = text.index("### real"), text.index("### unsure"), text.index("### false-alarm")
-    assert real < text.index("why re") < unsure < text.index("why un") < fa < text.index("why fa")
+    real, unsure, tail = text.index("### real"), text.index("### unsure"), text.index("## False alarms")
+    assert real < text.index("why re") < unsure < text.index("why un") < tail < text.index("why fa")
 
 
 def test_needs_verdict_section():
@@ -49,12 +49,23 @@ def test_needs_verdict_section():
     entries = [
         entry("twice", "real"),
         Entry("p/B.cc", NULL, "old", 1, "real", "r", "Brent", "d"),
-        entry("drafted", "false-alarm", who=DRAFT),
+        entry("drafted", "real", who=DRAFT),
     ]
     text = one(run, entries)
-    section = text[text.index("### needs a verdict") :]
-    for words in ("unjudged", "count 1 → 2", "carried (was: old)", f"draft by {DRAFT}: false-alarm"):
+    section = text[text.index("### needs a verdict") : text.index("## False alarms")]
+    for words in ("unjudged", "count 1 → 2", "carried (was: old)", f"draft by {DRAFT}: real"):
         assert words in section
+
+
+def test_false_alarms_at_the_end_per_package():
+    # drafted and confirmed false alarms leave the package sections; drafts keep their label
+    one_run = run_with(hit("p/A.cc", 1, "fa"), hit("p/A.cc", 2, "fd"), hit("p/A.cc", 3, "re"))
+    entries = [entry("fa", "false-alarm"), entry("fd", "false-alarm", who=DRAFT), entry("re", "real", who=DRAFT)]
+    text = render([("p", one_run, entries), ("q", run_with(), [])], CASES_OK, BLIND, "/home/u")
+    body, tail = text[: text.index("## False alarms")], text[text.index("## False alarms") :]
+    assert "why fa" not in body and "why fd" not in body and "why re" in body
+    assert tail.index("### p") < tail.index("why fa") and f"draft by {DRAFT}: false-alarm: why fd" in tail
+    assert "### q" not in tail
 
 
 def test_zero_hits_not_clean():
@@ -94,3 +105,20 @@ def test_zero_hits_row_shows_blind_spots():
     text = render([("p", run_with(), [])], CASES_OK, BLIND, "/home/u")
     [row] = [line for line in text.splitlines() if line.startswith("| p |")]
     assert row.endswith("| done, 1 blind spots |")
+
+
+def test_row_counts_drafts_beside_verdicts():
+    run = run_with(hit("p/A.cc", 1, "fa"), hit("p/A.cc", 2, "fd"), hit("p/A.cc", 3, "rd"))
+    entries = [entry("fa", "false-alarm"), entry("fd", "false-alarm", who=DRAFT), entry("rd", "real", who=DRAFT)]
+    [row] = [line for line in one(run, entries).splitlines() if line.startswith("| p |")]
+    # hits | real | unsure | false-alarm | without verdict
+    assert "| 3 | 0 + 1 draft | 0 | 1 + 1 draft | 2 |" in row
+
+
+def test_outside_checkout_hits_go_to_their_own_section():
+    run = run_with(hit("/rel/include/x.hpp", 1, "ext"), hit("p/A.cc", 2, "mine"))
+    text = one(run, [])
+    body, rest = text[: text.index("## Outside coresoftware")], text[text.index("## Outside coresoftware") :]
+    assert "x.hpp" not in body and "p/A.cc:2" in body
+    assert rest.index("### p") < rest.index("x.hpp") and "outside coresoftware, waits for plan A" in rest
+    assert "not done: 2 hits without a verdict" in text  # still unjudged until plan A

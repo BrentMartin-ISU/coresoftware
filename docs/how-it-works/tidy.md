@@ -181,6 +181,9 @@ Known blind spots, measured 2026-12-13 with the stack's LLVM 20:
 | `overflow_after_guard` | writing one past the end of an array (rebuilds EventEvaluator `:539`) | no array-bounds check is enabled |
 | `clone_leak` | a clone leaked when a loop body never runs (rebuilds GlobalVertexMap `CopyTo`) | the allocation is in a virtual `CloneMe()` in another file |
 | `filter_rejects_valid` | a filter rejecting valid input (rebuilds PID on intermediates) | logic: no checker knows intent |
+| `streak_neighbor_wrap` | `std::vector` read one past the end (rebuilds StreakSidebandFilter `:83`) | no bounds check on vector indexing; a runtime check finds it |
+| `cut_carries_over` | a value meant for one loop pass kept for the next (rebuilds PHSimpleVertexFinder's DCA cut) | logic: no checker knows intent |
+| `flag_not_restored` | state left changed on an early return (rebuilds TpcClusterizer `:1615`) | logic: no checker knows intent |
 | `null_return_unchecked` | a `nullptr` returned by a helper (like `findNode::getClass`) used unchecked | the analyzer's default `suppress-null-return-paths` |
 | `null_after_check_cout` | a null check that prints with `std::cout` and then uses the pointer anyway | the analyzer inlines libstdc++ on that branch and loses the path; `clang --analyze` with `c++-stdlib-inlining=false` reports it, passing that through clang-tidy is still open |
 
@@ -197,6 +200,11 @@ Each hit of a package's sweep gets a verdict in an audit file, `audit/<package p
 drafts them with `who = "Claude (draft)"`; a draft is not a verdict until Brent puts his name on it.
 `python3 ../coresoftware-devtools/tidy/audit.py --stub <package>` (VS Code: "sweep audit stubs") appends an empty
 entry for every hit of the last run that has none. Nothing rewrites an entry.
+`audit.py --rules [PACKAGE ...]` (every package by default) drafts the verdicts a rule can settle, for hits with no
+entry yet, with `who = "rule (draft)"`: `DeadStores` and `FloatLoopCounter` hits are style (`false-alarm`, "not a
+bug"); a `VirtualCall` in a constructor or destructor is a `false-alarm` when no class below overrides the method
+(searched in every class declaration of the checkout, grandchildren too) and `unsure` when one does. Like Claude's
+drafts, a rule draft counts as unjudged until Brent confirms it (any `who` ending in `(draft)`).
 
 `tidy/audit.py` matches the entries against the package's last run. Each hit and entry is in exactly one state:
 - **judged**: an entry with a verdict covering the hit's copies;
@@ -214,9 +222,11 @@ matching no hit. `sweep.py --list-packages` ends each line with `, N without ver
 
 `python3 ../coresoftware-devtools/tidy/writeup.py` (VS Code: "sweep write-up"; `--out PATH` to write elsewhere)
 writes `docs/sweep/write-up.md` in dev-tools: the cases result, the blind-spot table, one row per package that ran
-(files, built failures, not built, hits, verdict counts, done), how many never ran, then per package its done line and
-its hits with their paths: needs a verdict, then `real`, `unsure`, `false-alarm`, then entries matching no hit. The
-home folder is written as `~`. It reads the last runs of the checkout it runs in, so regenerate it after sweeping; each
+(files, built failures, not built, hits, verdict counts with drafts beside them as `0 + 2 draft`, done), how many never ran, then per package its done line and
+its hits with their paths: needs a verdict, then `real`, `unsure`, then entries matching no hit. Hits in release headers go to an
+`Outside coresoftware` section at the end (no verdict until the header fan-out fix); every false alarm,
+drafted or confirmed, goes to a `False alarms` section after it, per package, so the package sections hold only what
+needs a look (a draft there still counts as without a verdict). The home folder is written as `~`. It reads the last runs of the checkout it runs in, so regenerate it after sweeping; each
 package shows its run date. An unreadable audit or cases result stops it (exit 2) with the file named.
 
 ## Adding a stricter check
