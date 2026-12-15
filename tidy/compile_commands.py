@@ -57,7 +57,7 @@ def compile_args(repo: Path, file: str, env: Mapping[str, str], fwd: Path, extra
         f"-I{directory}",
         *(f"-I{d}" for d in REPO_INCLUDES),
         f"-I{fwd}",
-        *extra,  # a package's own flags (makefile_am.cppflags), for the sweep: after the checkout, like $(includedir)
+        *extra,  # a package's own flags (makefile_am.cppflags): after the checkout, like $(includedir)
         "-isystem",
         f"{env['OFFLINE_MAIN']}/include",
         "-isystem",

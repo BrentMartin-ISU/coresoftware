@@ -1,4 +1,5 @@
-"""A coresoftware package's compile flags and built files, read from its Makefile.am (pure; used by sweep.py).
+"""A coresoftware package's compile flags and built files, read from its Makefile.am (pure). Kept with the
+gates' shared core; the analyzer sweep that used it moved to coresoftware-debug-tools, which has its own copy.
 
 The sweep compiles every file with the CI job's generic flags (compile_commands.py). A package adds its own in
 AM_CPPFLAGS and AM_CXXFLAGS: defines, include folders of external packages, -fopenmp, `geant4-config --cflags`.

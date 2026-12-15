@@ -112,8 +112,7 @@ def analyze(
     env: dict[str, str] | None = None,
 ) -> tuple[list[Diagnostic], dict[str, str], dict[Diagnostic, list[tuple[Note, ...]]]]:
     """run-clang-tidy on the files, with the stack and compile_commands.json; returns the diagnostics, the stack
-    environment and each warning's paths (parse_paths). Raises RuntimeError when it could not run (also used by
-    sweep.py and cases.py)."""
+    environment and each warning's paths (parse_paths). Raises RuntimeError when it could not run."""
     env = env or stack.stack_env(stack.release())
     folder = compile_commands.write(repo, files, env, extra, folder)
 

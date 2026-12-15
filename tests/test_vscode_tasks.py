@@ -10,20 +10,15 @@ LABELS = [
     "KFP check, quick",
     "KFP check, refresh conditions",
     "clang-tidy KFP",
-    "clang-analyzer sweep KFP",
-    "clang-analyzer sweep package",
-    "sweep cases",
-    "sweep audit stubs",
-    "sweep write-up",
     "dev-tools tests, fast",
-]
+]  # the sweep tasks moved out with bug hunting (coresoftware-debug-tools)
 
 
 def tasks() -> dict:
     return {t["label"]: t for t in json.loads(TEMPLATE.read_text(encoding="utf-8"))["tasks"]}
 
 
-def test_template_is_json_with_the_ten_labels():
+def test_template_is_json_with_the_five_labels():
     assert list(tasks()) == LABELS
 
 
@@ -38,9 +33,8 @@ def test_no_distro_named():
 
 
 def test_tidy_task_has_matcher():
-    for label in ("clang-tidy KFP", "clang-analyzer sweep KFP"):
-        matcher = tasks()[label]["problemMatcher"]
-        assert matcher["base"] == "$gcc" and matcher["fileLocation"] == ["relative", "${workspaceFolder}"]
+    matcher = tasks()["clang-tidy KFP"]["problemMatcher"]
+    assert matcher["base"] == "$gcc" and matcher["fileLocation"] == ["relative", "${workspaceFolder}"]
 
 
 KFPCHECK = "wsl.exe --cd '${workspaceFolder}/../coresoftware-devtools' -- python3 -m kfpcheck check"
@@ -68,15 +62,6 @@ def test_testing_tab_uses_pytest_from_the_venv():
     assert not re.search(r"[A-Za-z]:[\\/]|Users|/home/", SETTINGS.read_text(encoding="utf-8"))
 
 
-def test_package_sweep_task_prompts_for_the_folder():
-    t = tasks()["clang-analyzer sweep package"]
-    assert t["args"][-2:] == ["--package", "${input:sweepPackage}"]
-    assert t["problemMatcher"]["base"] == "$gcc"
-    inputs = {i["id"]: i for i in json.loads(TEMPLATE.read_text(encoding="utf-8"))["inputs"]}
-    assert inputs["sweepPackage"]["type"] == "promptString"
-
-
-def test_audit_tasks():
-    t = tasks()
-    assert t["sweep audit stubs"]["args"][-2:] == ["--stub", "${input:sweepPackage}"]
-    assert t["sweep write-up"]["args"][-1].endswith("tidy/writeup.py")
+def test_no_sweep_tasks_or_inputs():
+    text = TEMPLATE.read_text(encoding="utf-8")
+    assert "sweep" not in text and "audit.py" not in text and "writeup.py" not in text and "cases.py" not in text
