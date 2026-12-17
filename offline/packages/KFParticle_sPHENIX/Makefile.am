@@ -15,49 +15,41 @@ AM_LDFLAGS = \
   -L$(OFFLINE_MAIN)/lib \
   `root-config --libs`
 
-pkginclude_HEADERS = \
-  KFParticle_caloInfo.h \
-  KFParticle_candidateSelection.h \
-  KFParticle_Config.h \
-  KFParticle_Container.h \
-  KFParticle_trackerInfo.h \
-  KFParticle_DST.h \
-  KFParticle_eventReconstruction.h \
-  KFParticle_nTuple.h \
-  KFParticle_sPHENIX.h \
-  KFParticle_triggerInfo.h \
-  KFParticle_truthInfo.h \
-  KFParticle_util.h
+# The package's files are found, not listed: a new .h or .cc is built and installed as soon as it is in this folder.
+# A class with a LinkDef.h goes to the _io library with its dictionary, everything else to the main library.
+HEADERS_FOUND = $(notdir $(wildcard $(srcdir)/*.h))
+SOURCES_FOUND = $(filter-out testexternals.cc %_Dict.cc,$(notdir $(wildcard $(srcdir)/*.cc)))
+IO_CLASSES = $(patsubst %LinkDef.h,%,$(filter %LinkDef.h,$(HEADERS_FOUND)))
 
-ROOTDICTS = \
-  KFParticle_Container_Dict.cc
+pkginclude_HEADERS = $(filter-out %LinkDef.h,$(HEADERS_FOUND))
+
+ROOTDICTS = $(IO_CLASSES:=_Dict.cc)
+
+IO_OBJECTS = $(IO_CLASSES:=.lo) $(ROOTDICTS:.cc=.lo)
+MAIN_OBJECTS = $(filter-out $(IO_OBJECTS),$(SOURCES_FOUND:.cc=.lo))
 
 pcmdir = $(libdir)
 # more elegant way to create pcm files (without listing them)
 nobase_dist_pcm_DATA = $(ROOTDICTS:.cc=_rdict.pcm)
 
-libkfparticle_sphenix_io_la_SOURCES = \
-  $(ROOTDICTS) \
-  KFParticle_Container.cc
+# automake can't read a found list, so the objects are linked through LIBADD; the EXTRA source (never built) only
+# tells it to link as C++
+libkfparticle_sphenix_io_la_SOURCES =
+nodist_EXTRA_libkfparticle_sphenix_io_la_SOURCES = cxx.cc
+libkfparticle_sphenix_io_la_DEPENDENCIES = $(IO_OBJECTS)
 
-libkfparticle_sphenix_la_SOURCES = \
-  KFParticle_caloInfo.cc \
-  KFParticle_candidateSelection.cc \
-  KFParticle_trackerInfo.cc \
-  KFParticle_DST.cc \
-  KFParticle_eventReconstruction.cc \
-  KFParticle_nTuple.cc \
-  KFParticle_sPHENIX.cc \
-  KFParticle_triggerInfo.cc \
-  KFParticle_truthInfo.cc \
-  KFParticle_util.cc
+libkfparticle_sphenix_la_SOURCES =
+nodist_EXTRA_libkfparticle_sphenix_la_SOURCES = cxx.cc
+libkfparticle_sphenix_la_DEPENDENCIES = $(MAIN_OBJECTS) libkfparticle_sphenix_io.la
 
 libkfparticle_sphenix_io_la_LIBADD = \
+  $(IO_OBJECTS) \
   -lcentrality \
   -lKFParticle \
   -lphool
 
 libkfparticle_sphenix_la_LIBADD = \
+  $(MAIN_OBJECTS) \
   libkfparticle_sphenix_io.la \
   -lcalo_io \
   -lcalotrigger \
@@ -71,6 +63,12 @@ libkfparticle_sphenix_la_LIBADD = \
 # Rule for generating table CINT dictionaries.
 %_Dict.cc: %.h %LinkDef.h
 	rootcint -f $@ @CINTDEFS@ $(DEFAULT_INCLUDES) $(AM_CPPFLAGS) $^
+
+# the headers each object was built from, so changing one rebuilds it (automake does this only for listed sources)
+-include $(wildcard $(DEPDIR)/*.Plo)
+
+# keep the generated dictionary source: make deletes a file it only found through pattern rules
+.SECONDARY: $(ROOTDICTS)
 
 #just to get the dependency
 %_Dict_rdict.pcm: %_Dict.cc ;
