@@ -1,5 +1,5 @@
 """pre-commit hook "tidy-changed" (pre-push stage): clang-tidy with the CI job's flags on the lines a pushed branch
-changed against upstream/master.
+changed against upstream/master (fetched first, so merged work of others is not taken for the branch's).
 
   refuses: a compile error in a checked file, or a CI clang-tidy warning on a changed line;
   reports: the number of older CI warnings (not on changed lines), and hits of the stricter checks in
@@ -24,6 +24,7 @@ DEVTOOLS = Path(__file__).resolve().parent.parent
 UPSTREAM = "refs/remotes/upstream/master"
 CPP = ("*.cc", "*.h", "*.C", "*.cpp", "*.hpp")
 SOURCES = (".cc", ".C", ".cpp")
+FETCH_TIMEOUT = 60  # seconds
 
 
 class TidyFailed(Exception):
@@ -36,6 +37,39 @@ def say(text: str) -> None:
 
 def git(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["git", *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
+
+
+def refresh_upstream() -> None:
+    """Fetch upstream/master. A stale one makes the merge-base too old, so work already merged upstream is checked as
+    if this branch had changed it. Without an answer (offline) it warns, and the last fetched one is used."""
+    cmd = [
+        "git",
+        "fetch",
+        "--quiet",
+        "--no-tags",
+        "--no-write-fetch-head",
+        "upstream",
+        f"+refs/heads/master:{UPSTREAM}",
+    ]
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}  # never wait for a login
+    try:
+        # no pipes: on a timeout git's child process would keep them open, and run() would wait for it
+        ok = (
+            subprocess.run(
+                cmd,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                env=env,
+                timeout=FETCH_TIMEOUT,
+            ).returncode
+            == 0
+        )
+    except subprocess.TimeoutExpired:
+        ok = False
+    if not ok:
+        when = git("log", "-1", "--format=%cs", UPSTREAM).stdout.strip() or "none"
+        say(f"WARNING could not refresh upstream/master (offline?), using the local one (last commit: {when})")
 
 
 def read_strict(path: Path) -> list[str]:
@@ -170,6 +204,7 @@ def main() -> int:
     if git("rev-parse", sha).stdout.strip() != head:
         say(f"{sha[:7]} is not HEAD, clang-tidy not run (it checks the working tree)")
         return 0
+    refresh_upstream()
     mb = git("merge-base", UPSTREAM, sha)
     if mb.returncode != 0:
         say("no merge-base with upstream/master, clang-tidy not run")

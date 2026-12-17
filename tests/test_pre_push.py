@@ -135,6 +135,29 @@ def test_no_upstream_skips(repo, push, capsys):
     assert rc == 0 and argv is None and "no merge-base" in capsys.readouterr().err
 
 
+def test_stale_upstream_is_refreshed(repo, push, tmp_path):
+    # upstream gained a change to K.cc after the last fetch, and the branch starts from it: K.cc is not this branch's
+    git(repo, "init", "-q", "--bare", str(tmp_path / "upstream.git"))
+    git(repo, "remote", "add", "upstream", str(tmp_path / "upstream.git"))
+    stale = git(repo, "rev-parse", "HEAD").strip()
+    add_line_9(repo)
+    merged = git(repo, "rev-parse", "HEAD").strip()
+    git(repo, "push", "-q", "--no-verify", "upstream", "HEAD:refs/heads/master")
+    git(repo, "update-ref", "refs/remotes/upstream/master", stale)
+    commit(repo, f"{KFP}/Mine.cc", "int mine;\n")
+    rc, argv = push([])
+    assert rc == 0 and argv is not None and f"{KFP}/Mine.cc" in argv and K not in argv
+    assert git(repo, "rev-parse", "refs/remotes/upstream/master").strip() == merged
+
+
+def test_failed_refresh_warns_and_still_checks(repo, push, capsys, tmp_path):
+    git(repo, "remote", "add", "upstream", str(tmp_path / "nowhere.git"))
+    add_line_9(repo)
+    rc, _ = push([diag(K, 9)])
+    err = capsys.readouterr().err
+    assert rc == 1 and "could not refresh upstream/master" in err and f"{K}:9" in err
+
+
 def test_no_cpp_changed(repo, push, capsys):
     commit(repo, "a.txt", "x\n")
     rc, argv = push([])

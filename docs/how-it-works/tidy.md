@@ -54,6 +54,8 @@ When you push, pre-commit runs the `tidy-changed` hook (`hooks/pre_push.py`).
 1. It runs only if it can trust the working tree. The pushed commit must be HEAD, and the changed files must have
    no uncommitted edits. Otherwise it prints why and lets the push go.
 2. It works out what to check: every C++ file the branch changed against `upstream/master` (from the merge-base).
+   It fetches `upstream/master` first: with an old copy, work others have merged since would count as the branch's.
+   If the fetch fails (offline), it warns and uses the local copy.
    A `.cc` where lines were only deleted counts too, since a deletion can break a line that didn't change.
 3. It finds the changed lines with the same diff parser as the commit rules (`hooks/rules.py`).
 4. It runs `tidy/tidy.py --json` in WSL on the changed `.cc` files, with the stricter checks added.

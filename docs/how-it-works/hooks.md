@@ -98,6 +98,16 @@ git config --unset core.hooksPath               # pre-commit refuses to install 
 ../coresoftware-devtools/.venv/Scripts/pre-commit install -c ../coresoftware-devtools/.pre-commit-config.yaml -t pre-commit -t commit-msg -t pre-push
 ```
 
+Then add this as the second line of `coresoftware/.git/hooks/pre-push`, and again after every reinstall, which rewrites
+the file:
+
+```
+exec 1>&2  # VS Code shows only stderr when a push fails
+```
+
+Without it, a refused push shows only "failed to push some refs" in VS Code, because pre-commit prints the reason to
+stdout.
+
 ## pyright (Claude's Python checker, not a hook)
 
 pyright is pinned in `requirements-hooks.txt` with its `nodejs` extra, so Node comes from a hash-pinned wheel and
